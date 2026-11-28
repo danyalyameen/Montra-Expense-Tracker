@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/money/currency.dart';
+import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 enum CurrencySource {
@@ -39,13 +42,25 @@ final class CurrencyState extends Equatable {
 /// The user's primary currency: detected from their country on first launch
 /// so they never have to set it, and changeable in Settings.
 ///
-/// In-memory for now; persisted to the local database in Phase 2 so the
-/// detection only runs until the user makes a choice. Each wallet will also
-/// carry its own currency for multi-currency accounts.
+/// A manual choice is saved and restored on every launch; until then the
+/// currency follows the detected region.
 class CurrencyCubit extends Cubit<CurrencyState> {
-  CurrencyCubit(this._regionDetector) : super(const CurrencyState.initial());
+  CurrencyCubit(this._regionDetector, [SettingsStore? settings])
+    : _settings = settings ?? InMemorySettingsStore(),
+      super(_restore(settings));
 
   final RegionDetector _regionDetector;
+  final SettingsStore _settings;
+
+  /// A currency the user picked earlier wins over detection, forever.
+  static CurrencyState _restore(SettingsStore? settings) {
+    final saved = Currency.tryParse(
+      settings?.read(SettingsKeys.currency) ?? '',
+    );
+    return saved == null
+        ? const CurrencyState.initial()
+        : CurrencyState(currency: saved, source: CurrencySource.manual);
+  }
 
   Future<void> detect() async {
     if (state.source == CurrencySource.manual) return;
@@ -73,5 +88,6 @@ class CurrencyCubit extends Cubit<CurrencyState> {
         countryCode: state.countryCode,
       ),
     );
+    unawaited(_settings.write(SettingsKeys.currency, currency.code));
   }
 }

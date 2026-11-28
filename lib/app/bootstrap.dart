@@ -7,6 +7,7 @@ import 'package:expense_tracker/app/di.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
+import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -50,6 +51,7 @@ Future<void> bootstrap() async {
       config: getIt<AppConfig>(),
       regionDetector: getIt<RegionDetector>(),
       ledgerRepository: getIt<LedgerRepository>(),
+      settings: getIt<SettingsStore>(),
     ),
   );
 }

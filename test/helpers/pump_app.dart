@@ -6,6 +6,7 @@ import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
@@ -89,6 +90,7 @@ extension PumpApp on WidgetTester {
         config: config,
         regionDetector: FakeRegionDetector(country),
         ledgerRepository: repository,
+        settings: InMemorySettingsStore(),
         initialLocation: initialLocation,
       ),
     );

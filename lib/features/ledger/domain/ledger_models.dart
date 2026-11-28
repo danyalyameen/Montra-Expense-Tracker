@@ -126,6 +126,222 @@ final class Budget extends Equatable {
   List<Object?> get props => [id, categoryId, limit, month, alertPercent];
 }
 
+enum RecurringFrequency { weekly, monthly, yearly }
+
+/// A bill, subscription or salary that repeats: rent on the 1st, Netflix
+/// every month, a yearly domain renewal.
+final class RecurringRule extends Equatable {
+  const RecurringRule({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.amount,
+    required this.walletId,
+    required this.frequency,
+    required this.nextDue,
+    this.categoryId,
+    this.interval = 1,
+    this.autoPost = false,
+    this.endsOn,
+  }) : assert(type != TransactionType.transfer, 'Transfers do not repeat.'),
+       assert(interval >= 1, 'Interval is at least 1.');
+
+  final String id;
+  final String name;
+  final TransactionType type;
+  final Money amount;
+  final String walletId;
+  final String? categoryId;
+  final RecurringFrequency frequency;
+
+  /// Repeats every [interval] [frequency] units (e.g. every 3 months).
+  final int interval;
+
+  /// The next date this payment is expected.
+  final DateTime nextDue;
+
+  /// Record the transaction automatically when it falls due, instead of
+  /// asking the user to mark it as paid.
+  final bool autoPost;
+
+  /// Last date it may occur; `null` repeats forever.
+  final DateTime? endsOn;
+
+  /// The due date after [from], following this rule's schedule. Monthly
+  /// dates on the 29th–31st fall back to the month's last day.
+  DateTime nextAfter(DateTime from) {
+    switch (frequency) {
+      case RecurringFrequency.weekly:
+        return from.add(Duration(days: 7 * interval));
+      case RecurringFrequency.monthly:
+        return _addMonths(from, interval, nextDue.day);
+      case RecurringFrequency.yearly:
+        return _addMonths(from, 12 * interval, nextDue.day);
+    }
+  }
+
+  /// Rough monthly cost, for "your subscriptions cost X a month".
+  int get monthlyMinorUnits => switch (frequency) {
+    RecurringFrequency.weekly =>
+      (amount.minorUnits * 52 / 12 / interval).round(),
+    RecurringFrequency.monthly => (amount.minorUnits / interval).round(),
+    RecurringFrequency.yearly => (amount.minorUnits / 12 / interval).round(),
+  };
+
+  RecurringRule copyWith({DateTime? nextDue}) => RecurringRule(
+    id: id,
+    name: name,
+    type: type,
+    amount: amount,
+    walletId: walletId,
+    categoryId: categoryId,
+    frequency: frequency,
+    interval: interval,
+    nextDue: nextDue ?? this.nextDue,
+    autoPost: autoPost,
+    endsOn: endsOn,
+  );
+
+  static DateTime _addMonths(DateTime from, int months, int preferredDay) {
+    final firstOfTarget = DateTime(from.year, from.month + months);
+    final lastDay = DateTime(
+      firstOfTarget.year,
+      firstOfTarget.month + 1,
+      0,
+    ).day;
+    return DateTime(
+      firstOfTarget.year,
+      firstOfTarget.month,
+      preferredDay > lastDay ? lastDay : preferredDay,
+      from.hour,
+      from.minute,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    id,
+    name,
+    type,
+    amount,
+    walletId,
+    categoryId,
+    frequency,
+    interval,
+    nextDue,
+    autoPost,
+    endsOn,
+  ];
+}
+
+/// Money being set aside for something: a trip, an emergency fund, a phone.
+final class Goal extends Equatable {
+  const Goal({
+    required this.id,
+    required this.name,
+    required this.target,
+    required this.iconKey,
+    required this.color,
+    required this.createdAt,
+    this.targetDate,
+  });
+
+  final String id;
+  final String name;
+  final Money target;
+  final String iconKey;
+  final CategoryColor color;
+  final DateTime createdAt;
+  final DateTime? targetDate;
+
+  @override
+  List<Object?> get props => [
+    id,
+    name,
+    target,
+    iconKey,
+    color,
+    createdAt,
+    targetDate,
+  ];
+}
+
+/// Money added to (or, if negative, taken from) a [Goal].
+final class GoalContribution extends Equatable {
+  const GoalContribution({
+    required this.id,
+    required this.goalId,
+    required this.amount,
+    required this.date,
+  });
+
+  final String id;
+  final String goalId;
+  final Money amount;
+  final DateTime date;
+
+  @override
+  List<Object> get props => [id, goalId, amount, date];
+}
+
+enum DebtDirection {
+  /// I lent money; they owe me.
+  lent,
+
+  /// I borrowed money; I owe them.
+  borrowed,
+}
+
+/// Money lent to or borrowed from a person.
+final class Debt extends Equatable {
+  const Debt({
+    required this.id,
+    required this.person,
+    required this.direction,
+    required this.amount,
+    required this.date,
+    this.dueDate,
+    this.note = '',
+  });
+
+  final String id;
+  final String person;
+  final DebtDirection direction;
+  final Money amount;
+  final DateTime date;
+  final DateTime? dueDate;
+  final String note;
+
+  @override
+  List<Object?> get props => [
+    id,
+    person,
+    direction,
+    amount,
+    date,
+    dueDate,
+    note,
+  ];
+}
+
+/// A (partial) repayment of a [Debt].
+final class DebtPayment extends Equatable {
+  const DebtPayment({
+    required this.id,
+    required this.debtId,
+    required this.amount,
+    required this.date,
+  });
+
+  final String id;
+  final String debtId;
+  final Money amount;
+  final DateTime date;
+
+  @override
+  List<Object> get props => [id, debtId, amount, date];
+}
+
 /// Everything in the ledger at one point in time.
 final class LedgerSnapshot extends Equatable {
   const LedgerSnapshot({
@@ -133,6 +349,11 @@ final class LedgerSnapshot extends Equatable {
     this.categories = const [],
     this.transactions = const [],
     this.budgets = const [],
+    this.recurring = const [],
+    this.goals = const [],
+    this.goalContributions = const [],
+    this.debts = const [],
+    this.debtPayments = const [],
   });
 
   final List<Wallet> wallets;
@@ -142,8 +363,47 @@ final class LedgerSnapshot extends Equatable {
   final List<LedgerTransaction> transactions;
   final List<Budget> budgets;
 
+  /// Soonest due first.
+  final List<RecurringRule> recurring;
+  final List<Goal> goals;
+  final List<GoalContribution> goalContributions;
+  final List<Debt> debts;
+  final List<DebtPayment> debtPayments;
+
+  LedgerSnapshot copyWith({
+    List<Wallet>? wallets,
+    List<Category>? categories,
+    List<LedgerTransaction>? transactions,
+    List<Budget>? budgets,
+    List<RecurringRule>? recurring,
+    List<Goal>? goals,
+    List<GoalContribution>? goalContributions,
+    List<Debt>? debts,
+    List<DebtPayment>? debtPayments,
+  }) => LedgerSnapshot(
+    wallets: wallets ?? this.wallets,
+    categories: categories ?? this.categories,
+    transactions: transactions ?? this.transactions,
+    budgets: budgets ?? this.budgets,
+    recurring: recurring ?? this.recurring,
+    goals: goals ?? this.goals,
+    goalContributions: goalContributions ?? this.goalContributions,
+    debts: debts ?? this.debts,
+    debtPayments: debtPayments ?? this.debtPayments,
+  );
+
   @override
-  List<Object> get props => [wallets, categories, transactions, budgets];
+  List<Object> get props => [
+    wallets,
+    categories,
+    transactions,
+    budgets,
+    recurring,
+    goals,
+    goalContributions,
+    debts,
+    debtPayments,
+  ];
 }
 
 /// First day of [date]'s month, for grouping by month.

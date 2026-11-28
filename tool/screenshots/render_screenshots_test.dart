@@ -12,6 +12,7 @@ import 'package:expense_tracker/app/app.dart';
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
+import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -106,6 +107,7 @@ Future<GlobalKey> _pumpApp(
       child: App(
         config: const AppConfig.local(),
         regionDetector: _FixedRegion(country),
+        settings: InMemorySettingsStore(),
         ledgerRepository: InMemoryLedgerRepository(
           seed: demoData ? demoLedger(DateTime.now()) : null,
         ),

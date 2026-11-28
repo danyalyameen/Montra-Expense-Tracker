@@ -7,6 +7,7 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
@@ -20,6 +21,7 @@ class App extends StatefulWidget {
     required this.config,
     required this.regionDetector,
     required this.ledgerRepository,
+    required this.settings,
     this.initialLocation = AppRoutes.home,
     super.key,
   });
@@ -27,6 +29,7 @@ class App extends StatefulWidget {
   final AppConfig config;
   final RegionDetector regionDetector;
   final LedgerRepository ledgerRepository;
+  final SettingsStore settings;
   final String initialLocation;
 
   @override
@@ -50,12 +53,15 @@ class _AppState extends State<App> {
       value: widget.config,
       child: MultiBlocProvider(
         providers: [
-          BlocProvider(create: (_) => ThemeModeCubit()),
-          BlocProvider(create: (_) => PrivacyModeCubit()),
+          BlocProvider(create: (_) => ThemeModeCubit(widget.settings)),
+          BlocProvider(create: (_) => PrivacyModeCubit(widget.settings)),
           BlocProvider(create: (_) => LedgerCubit(widget.ledgerRepository)),
           BlocProvider(
             create: (_) {
-              final cubit = CurrencyCubit(widget.regionDetector);
+              final cubit = CurrencyCubit(
+                widget.regionDetector,
+                widget.settings,
+              );
               unawaited(cubit.detect());
               return cubit;
             },

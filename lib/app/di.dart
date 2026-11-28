@@ -1,8 +1,12 @@
+import 'package:drift_flutter/drift_flutter.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
-import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
+import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/features/ledger/data/drift/drift_ledger_repository.dart';
+import 'package:expense_tracker/features/ledger/data/drift/drift_settings_store.dart';
+import 'package:expense_tracker/features/ledger/data/drift/ledger_database.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:get_it/get_it.dart';
 
@@ -12,12 +16,19 @@ import 'package:get_it/get_it.dart';
 final GetIt getIt = GetIt.instance;
 
 Future<void> configureDependencies(AppConfig config) async {
+  // Everything the user records lives in one SQLite database on the device.
+  final database = LedgerDatabase(driftDatabase(name: 'ledger'));
+  final ledger = DriftLedgerRepository(database);
+  final settings = DriftSettingsStore(database);
+  await Future.wait([ledger.load(), settings.load()]);
+
   getIt
     ..registerSingleton<AppConfig>(config)
     // Swapped for Sentry / PostHog implementations once their keys are set.
     ..registerSingleton<ErrorReporter>(const DebugErrorReporter())
     ..registerSingleton<Analytics>(DebugAnalytics())
     ..registerSingleton<RegionDetector>(const PlatformRegionDetector())
-    // In memory until the Drift (SQLite) repository lands in Phase 2.
-    ..registerSingleton<LedgerRepository>(InMemoryLedgerRepository());
+    ..registerSingleton<LedgerDatabase>(database)
+    ..registerSingleton<LedgerRepository>(ledger)
+    ..registerSingleton<SettingsStore>(settings);
 }
