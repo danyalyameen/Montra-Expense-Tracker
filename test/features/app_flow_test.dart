@@ -2,7 +2,9 @@ import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/design_system/components/amount_text.dart';
 import 'package:expense_tracker/core/design_system/feedback/celebration.dart';
+import 'package:expense_tracker/features/shell/presentation/add_menu.dart';
 import 'package:expense_tracker/features/shell/presentation/glass_tab_bar.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -97,6 +99,30 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Add expense'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('each bubble pops out with its own haptic tick', (
+      tester,
+    ) async {
+      final haptics = <String?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String?);
+          }
+          return null;
+        },
+      );
+      await tester.pumpApp();
+      await tester.tap(find.bySemanticsLabel('Add transaction'));
+      await tester.pumpAndSettle();
+
+      expect(
+        haptics.where((h) => h == 'HapticFeedbackType.lightImpact'),
+        hasLength(3),
+      );
+      expect(find.byType(GooLayer), findsOneWidget);
+    });
 
     testWidgets('the add menu closes when tapping outside', (tester) async {
       await tester.pumpApp();

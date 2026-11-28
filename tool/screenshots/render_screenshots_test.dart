@@ -136,6 +136,22 @@ void _screenshot(String name, Future<void> Function(WidgetTester) body) {
   });
 }
 
+/// Frames of the add menu opening, for reviewing the liquid animation.
+void renderAddMenuFrames() {
+  setUpAll(_loadFonts);
+  _screenshot('add menu frames', (tester) async {
+    final key = await _pumpApp(tester, size: const Size(390, 844));
+    await tester.tap(find.bySemanticsLabel('Add transaction'));
+    var elapsed = 0;
+    for (final ms in const [70, 130, 190, 260, 340, 600]) {
+      await tester.pump(Duration(milliseconds: ms - elapsed));
+      elapsed = ms;
+      await _capture(tester, key, 'frame_${ms.toString().padLeft(3, '0')}ms');
+    }
+    await tester.pumpAndSettle();
+  });
+}
+
 void main() {
   const phone = Size(390, 844);
 
