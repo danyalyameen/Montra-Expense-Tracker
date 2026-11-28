@@ -1,79 +1,80 @@
-# 📌 Montra - Smart Expense Tracker App
+# Expense Tracker (working title)
 
-**Montra** is a **feature-rich, high-performance expense tracking application** designed to help users **manage their finances efficiently**. Built with **Flutter**, it provides a seamless and intuitive user experience while ensuring **smooth data handling** and **real-time updates** using **Firebase**.
+A local-first personal finance app built with Flutter. The free plan keeps
+everything on the device with no account needed. The Pro plan ($4.99/month or
+$49.99/year) adds secure cloud sync.
 
----
+> The final product name is not chosen yet. Brand strings live in
+> `lib/core/config/brand.dart`, `android/app/src/main/res/values/strings.xml`
+> and `ios/Runner/Info.plist`.
 
-## 🚀 Features
+## Stack
 
-### ✅ User Authentication
-- 🔹 Secure **email & password authentication** using **Firebase Authentication**.
-- 🔹 Persistent login session with **automatic token refresh**.
+| Concern | Choice |
+|---|---|
+| UI | Flutter 3.50, custom glass design system (`lib/core/design_system`) |
+| State | `flutter_bloc` (Cubit by default, Bloc for event-heavy flows) |
+| Navigation | `go_router` with a stateful shell (one stack per tab) |
+| DI | `get_it` for app-wide singletons |
+| Local data (planned) | Drift / SQLite, the source of truth for all users |
+| Cloud sync, Pro only (planned) | Supabase (Postgres with Row Level Security + Auth) |
+| File storage, Pro only (planned) | Cloudflare R2 via presigned URLs from a Supabase Edge Function |
+| Payments (planned) | Google Play Billing through RevenueCat |
+| Observability (planned) | Sentry (errors), PostHog (funnels) |
 
-### 📊 Expense Tracking & Categorization
-- 🔹 Add, edit, and delete expenses with **real-time updates**.
-- 🔹 Categorize transactions into **custom-defined expense categories**.
+## Project structure
 
-### 📅 Budget Management
-- 🔹 Set **monthly budgets** and track spending limits.
-- 🔹 **Visual indicators & alerts** when exceeding budget thresholds.
-- 🔹 Dynamic progress bar to show remaining budget.
-
-### 🔄 Transaction History & Filtering
-- 🔹 View past transactions with **detailed breakdowns**.
-- 🔹 Filter transactions by **date, category, and amount**.
-- 🔹 Sort transactions for better tracking.
-
-###  Responsive UI
-- 🔹 **Responsive design** optimized for **all screen sizes**.
-
-### 📂 Data Storage & Backup
-- 🔹 Store user expenses in **Firebase Firestore (NoSQL Database)** for real-time syncing.
-
-### 🔔 Custom Notifications & Alerts
-- 🔹 **Budget exceed alerts**.
-- 🔹 **Reminders for upcoming transactions**.
-
----
-
-## 🛠 Tech Stack
-
-| Technology                  | Purpose                                  |
-|-----------------------------|------------------------------------------|
-| **Flutter**                 | Cross-platform UI development            |
-| **Dart**                    | Primary programming language             |
-| **Firebase Authentication** | Secure user authentication               |
-| **Firebase Firestore**      | Real-time NoSQL database                 |
-| **Stacked**                 | State management                         |
-| **SharedPreferences**       | Local storage for offline support        |
-| **REST APIs**               | External API integration                 |
-| **Dependency Injection**    | Efficient architecture                   |
-
----
-
-## 📂 Project Structure
-
-```bash
+```
 lib/
-│── Constants/     # App-wide constants
-│── Services/      # Firebase, API, and local storage services
-│── App/           # Dependency injection, router, Stacked app
-│── Views/Screen   # UI screens and Logic
-│── Widgets/       # Reusable UI components
-│── main.dart      # App entry point
+  app/            bootstrap, DI, router, root widget
+  core/
+    config/       build-time config and brand strings
+    design_system/ tokens (colors, type, spacing), theme, icons, components
+    money/        exact Money/Currency types (integer minor units)
+    observability/ error reporter and analytics interfaces
+    responsive/   window size classes and layout helpers
+  features/
+    <feature>/
+      data/         repositories, data sources (added per feature)
+      domain/       entities, business rules
+      presentation/ pages, widgets, cubits/blocs
+test/             mirrors lib/
 ```
 
----
+## Running
 
-## 📌 Future Improvements
-✅ 💳 **Expense Recurring & Subscriptions**: Track **recurring payments** like Netflix, Spotify, etc.  
-✅ 📈 **Advanced Analytics & Reports**: Generate spending reports with **charts & graphs**.  
-✅ 🌎 **Multi-Currency Support**: Convert expenses dynamically based on exchange rates.  
+```bash
+cp env/dev.example.json env/dev.json   # fill in keys as services are added
+flutter pub get
+flutter run --dart-define-from-file=env/dev.json
+```
 
----
+Only publishable client keys go in `env/*.json` (they ship inside the app).
+Real secrets live in Supabase Edge Function secrets.
 
-## 📢 Contribution & Feedback
-🔥 **This project is continuously evolving as I explore new technologies and best practices in Flutter development.**
+## Quality checks
 
-📌 **Want to contribute or have feedback? Feel free to connect!** 🚀
+```bash
+dart format lib test
+flutter analyze
+flutter test
+```
 
+CI (`.github/workflows/ci.yml`) runs formatting, analysis and tests, then
+builds a debug APK on every push.
+
+## Release signing
+
+Copy `android/key.properties.example` to `android/key.properties` (git-ignored)
+and point it at your upload keystore. Without it, release builds fall back to
+debug signing, which Play rejects.
+
+## Roadmap
+
+- [x] Phase 0: foundation (Flutter 3.50, architecture, lints, tests, CI)
+- [ ] Phase 1: glass design system and responsive components
+- [ ] Phase 2: local database (Drift) and repositories
+- [ ] Phase 3: rebuild all screens on Bloc/Cubit
+- [ ] Phase 4: Pro cloud sync (Supabase, R2)
+- [ ] Phase 5: payments (RevenueCat), paywall, entitlement webhooks
+- [ ] Phase 6: launch hardening (app lock, Sentry, PostHog, export, account deletion)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder until the final brand name is chosen. Keep in sync with lib/core/config/brand.dart. -->
+    <string name="app_name">Expense Tracker</string>
+</resources>

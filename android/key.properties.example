@@ -1,0 +1,9 @@
+# Copy to android/key.properties (git-ignored) and fill in to sign release builds.
+# Create the upload keystore once with:
+#   keytool -genkey -v -keystore ~/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+# Back it up safely: losing it means you cannot update the app on Play
+# (unless Play App Signing reset is approved by Google).
+storePassword=
+keyPassword=
+keyAlias=upload
+storeFile=/absolute/path/to/upload-keystore.jks
