@@ -62,7 +62,11 @@ class _PressableScaleState extends State<PressableScale> {
           child: AnimatedOpacity(
             opacity: _enabled ? 1 : 0.4,
             duration: Motion.of(context),
-            child: widget.child,
+            // With an explicit label, the visible text would be read twice
+            // ("Continue, Continue"), so the label replaces it.
+            child: widget.semanticLabel == null
+                ? widget.child
+                : ExcludeSemantics(child: widget.child),
           ),
         ),
       ),

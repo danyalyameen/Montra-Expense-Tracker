@@ -25,6 +25,9 @@ final class AppColors {
     required this.glassBorder,
     required this.glassHighlight,
     required this.shadow,
+    required this.ambientA,
+    required this.ambientB,
+    required this.ambientC,
   });
 
   /// Base canvas behind everything.
@@ -57,6 +60,12 @@ final class AppColors {
 
   final Color shadow;
 
+  /// Soft color glows painted behind everything, so glass surfaces have
+  /// something to refract.
+  final Color ambientA;
+  final Color ambientB;
+  final Color ambientC;
+
   static const light = AppColors(
     background: Color(0xFFF2F3F7),
     backgroundElevated: Color(0xFFFFFFFF),
@@ -74,6 +83,9 @@ final class AppColors {
     glassBorder: Color(0x99FFFFFF),
     glassHighlight: Color(0xE6FFFFFF),
     shadow: Color(0x1A0B0D12),
+    ambientA: Color(0x6634D3B5),
+    ambientB: Color(0x55A78BFA),
+    ambientC: Color(0x44FDBA74),
   );
 
   static const dark = AppColors(
@@ -93,5 +105,8 @@ final class AppColors {
     glassBorder: Color(0x29FFFFFF),
     glassHighlight: Color(0x3DFFFFFF),
     shadow: Color(0x66000000),
+    ambientA: Color(0x4D14B8A6),
+    ambientB: Color(0x4D6366F1),
+    ambientC: Color(0x26F97316),
   );
 }

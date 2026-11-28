@@ -25,10 +25,7 @@ class GroupedSection extends StatelessWidget {
             ),
             child: Semantics(
               header: true,
-              child: Text(
-                header!.toUpperCase(),
-                style: context.textStyles.caption.copyWith(letterSpacing: 0.4),
-              ),
+              child: Text(header!, style: context.textStyles.footnote),
             ),
           ),
         DecoratedBox(

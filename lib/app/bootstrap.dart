@@ -7,7 +7,9 @@ import 'package:expense_tracker/app/di.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 Future<void> bootstrap() async {
@@ -19,6 +21,8 @@ Future<void> bootstrap() async {
   Intl.defaultLocale = Intl.canonicalizedLocale(
     PlatformDispatcher.instance.locale.toString(),
   );
+  // Date names ("Monday", "November") for every locale intl knows.
+  await initializeDateFormatting();
 
   await configureDependencies(AppConfig.fromEnvironment());
   final reporter = getIt<ErrorReporter>();
@@ -42,6 +46,10 @@ Future<void> bootstrap() async {
   Bloc.observer = AppBlocObserver(reporter);
 
   runApp(
-    App(config: getIt<AppConfig>(), regionDetector: getIt<RegionDetector>()),
+    App(
+      config: getIt<AppConfig>(),
+      regionDetector: getIt<RegionDetector>(),
+      ledgerRepository: getIt<LedgerRepository>(),
+    ),
   );
 }

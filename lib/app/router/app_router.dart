@@ -1,20 +1,32 @@
-import 'package:expense_tracker/features/budgets/presentation/budgets_page.dart';
+import 'package:expense_tracker/features/budget/presentation/budget_page.dart';
+import 'package:expense_tracker/features/budget/presentation/create_budget_page.dart';
 import 'package:expense_tracker/features/dev/presentation/component_gallery_page.dart';
 import 'package:expense_tracker/features/home/presentation/home_page.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
+import 'package:expense_tracker/features/profile/presentation/profile_page.dart';
+import 'package:expense_tracker/features/profile/presentation/wallets_page.dart';
 import 'package:expense_tracker/features/settings/presentation/currency_picker_page.dart';
-import 'package:expense_tracker/features/settings/presentation/settings_page.dart';
 import 'package:expense_tracker/features/shell/presentation/app_shell.dart';
+import 'package:expense_tracker/features/transactions/presentation/add/add_transaction_page.dart';
+import 'package:expense_tracker/features/transactions/presentation/details/transaction_details_page.dart';
 import 'package:expense_tracker/features/transactions/presentation/transactions_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract final class AppRoutes {
   static const String home = '/home';
   static const String transactions = '/transactions';
-  static const String budgets = '/budgets';
-  static const String settings = '/settings';
-  static const String currency = '/settings/currency';
-  static const String componentGallery = '/settings/gallery';
+  static const String budget = '/budget';
+  static const String profile = '/profile';
+  static const String wallets = '/profile/wallets';
+  static const String currency = '/profile/currency';
+  static const String componentGallery = '/profile/gallery';
+
+  static String addTransaction(TransactionType type) => '/add/${type.name}';
+  static String transactionDetails(String id) => '/transaction/$id';
+  static String createBudget(DateTime month) =>
+      '/create-budget?month=${month.year}-${month.month}';
 }
 
 GoRouter createRouter({String initialLocation = AppRoutes.home}) {
@@ -46,17 +58,21 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.budgets,
-                builder: (context, state) => const BudgetsPage(),
+                path: AppRoutes.budget,
+                builder: (context, state) => const BudgetPage(),
               ),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.settings,
-                builder: (context, state) => const SettingsPage(),
+                path: AppRoutes.profile,
+                builder: (context, state) => const ProfilePage(),
                 routes: [
+                  GoRoute(
+                    path: 'wallets',
+                    builder: (context, state) => const WalletsPage(),
+                  ),
                   GoRoute(
                     path: 'currency',
                     builder: (context, state) => const CurrencyPickerPage(),
@@ -70,6 +86,41 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
             ],
           ),
         ],
+      ),
+      // Full-screen flows that cover the tab bar.
+      GoRoute(
+        path: '/add/:type',
+        pageBuilder: (context, state) => MaterialPage(
+          fullscreenDialog: true,
+          child: AddTransactionPage(
+            type: TransactionType.values.firstWhere(
+              (t) => t.name == state.pathParameters['type'],
+              orElse: () => TransactionType.expense,
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/transaction/:id',
+        builder: (context, state) =>
+            TransactionDetailsPage(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/create-budget',
+        pageBuilder: (context, state) {
+          final parts = (state.uri.queryParameters['month'] ?? '').split('-');
+          final now = DateTime.now();
+          final month = parts.length == 2
+              ? DateTime(
+                  int.tryParse(parts[0]) ?? now.year,
+                  int.tryParse(parts[1]) ?? now.month,
+                )
+              : DateTime(now.year, now.month);
+          return MaterialPage(
+            fullscreenDialog: true,
+            child: CreateBudgetPage(month: month),
+          );
+        },
       ),
     ],
   );

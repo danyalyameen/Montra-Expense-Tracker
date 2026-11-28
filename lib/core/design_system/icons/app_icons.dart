@@ -10,12 +10,54 @@ abstract final class AppIcons {
   // Navigation (the "selected" variants use a heavier stroke).
   static const IconData home = LucideIcons.house;
   static const IconData homeSelected = LucideIcons600.house;
-  static const IconData transactions = LucideIcons.receipt;
-  static const IconData transactionsSelected = LucideIcons600.receipt;
+  static const IconData transactions = LucideIcons.arrowLeftRight;
+  static const IconData transactionsSelected = LucideIcons600.arrowLeftRight;
   static const IconData budgets = LucideIcons.chartPie;
   static const IconData budgetsSelected = LucideIcons600.chartPie;
+  static const IconData profile = LucideIcons.circleUser;
+  static const IconData profileSelected = LucideIcons600.circleUser;
   static const IconData settings = LucideIcons.settings;
   static const IconData settingsSelected = LucideIcons600.settings;
+
+  // Money movement
+  static const IconData income = LucideIcons600.arrowDownLeft;
+  static const IconData expense = LucideIcons600.arrowUpRight;
+  static const IconData transfer = LucideIcons600.arrowLeftRight;
+  static const IconData swap = LucideIcons.arrowDownUp;
+
+  // Wallets
+  static const IconData cash = LucideIcons.wallet;
+  static const IconData bank = LucideIcons.landmark;
+  static const IconData card = LucideIcons.creditCard;
+
+  // Navigation chrome
+  static const IconData back = LucideIcons.chevronLeft;
+  static const IconData forward = LucideIcons.chevronRight;
+  static const IconData dropdown = LucideIcons.chevronDown;
+  static const IconData close = LucideIcons.x;
+  static const IconData filter = LucideIcons.slidersHorizontal;
+  static const IconData delete = LucideIcons.trash2;
+  static const IconData user = LucideIcons.user;
+  static const IconData info = LucideIcons.info;
+
+  /// Icon for a category's `iconKey`.
+  static IconData category(String key) => switch (key) {
+    'food' => LucideIcons.utensils,
+    'shopping' => LucideIcons.shoppingBag,
+    'transport' => LucideIcons.car,
+    'bills' => LucideIcons.zap,
+    'subscriptions' => LucideIcons.repeat,
+    'health' => LucideIcons.heartPulse,
+    'entertainment' => LucideIcons.clapperboard,
+    'education' => LucideIcons.graduationCap,
+    'travel' => LucideIcons.plane,
+    'salary' => LucideIcons.briefcase,
+    'business' => LucideIcons.store,
+    'freelance' => LucideIcons.laptop,
+    'gifts' => LucideIcons.gift,
+    'investments' => LucideIcons.trendingUp,
+    _ => LucideIcons.circleEllipsis,
+  };
 
   // Content
   static const IconData wallet = LucideIcons.wallet;
@@ -25,6 +67,7 @@ abstract final class AppIcons {
   static const IconData hideAmounts = LucideIcons.eyeOff;
   static const IconData celebrate = LucideIcons.partyPopper;
   static const IconData gallery = LucideIcons.sparkles;
+  static const IconData appearance = LucideIcons.sunMoon;
 
   // Controls
   static const IconData chevronRight = LucideIcons.chevronRight;

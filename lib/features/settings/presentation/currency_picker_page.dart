@@ -1,10 +1,10 @@
+import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
-import 'package:expense_tracker/core/responsive/responsive_content.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -72,60 +72,46 @@ class _CurrencyPickerPageState extends State<CurrencyPickerPage> {
       onTap: () => _select(currency),
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Currency'),
-        backgroundColor: colors.background,
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.huge),
-        children: [
-          ResponsiveContent(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-              child: TextField(
-                onChanged: (value) => setState(() => _query = value),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search currencies',
-                  prefixIcon: const Icon(AppIcons.search, size: 20),
-                  filled: true,
-                  fillColor: colors.backgroundElevated,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.lg),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
+    return DetailScaffold(
+      title: 'Currency',
+      children: [
+        TextField(
+          onChanged: (value) => setState(() => _query = value),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: 'Search currencies',
+            prefixIcon: const Icon(AppIcons.search, size: 20),
+            filled: true,
+            fillColor: colors.backgroundElevated,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              borderSide: BorderSide.none,
             ),
           ),
-          if (_query.isEmpty && suggested != null) ...[
-            ResponsiveContent(
-              child: GroupedSection(
-                header: 'Suggested for your region',
-                children: [row(suggested)],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxl),
-          ],
-          ResponsiveContent(
-            child: results.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xxl),
-                    child: Text(
-                      'No currency matches "$_query".',
-                      style: context.textStyles.subheadline,
-                      textAlign: TextAlign.center,
-                    ),
-                  )
-                : GroupedSection(
-                    header: _query.isEmpty ? 'All currencies' : 'Results',
-                    children: [for (final currency in results) row(currency)],
-                  ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        if (_query.isEmpty && suggested != null) ...[
+          GroupedSection(
+            header: 'Suggested for your region',
+            children: [row(suggested)],
           ),
+          const SizedBox(height: AppSpacing.xxl),
         ],
-      ),
+        if (results.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.xxl),
+            child: Text(
+              'No currency matches "$_query".',
+              style: context.textStyles.subheadline,
+              textAlign: TextAlign.center,
+            ),
+          )
+        else
+          GroupedSection(
+            header: _query.isEmpty ? 'All currencies' : 'Results',
+            children: [for (final currency in results) row(currency)],
+          ),
+      ],
     );
   }
 }

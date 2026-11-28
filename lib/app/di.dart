@@ -2,6 +2,8 @@ import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
+import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:get_it/get_it.dart';
 
 /// Service locator for app-wide singletons (config, database, repositories,
@@ -15,5 +17,7 @@ Future<void> configureDependencies(AppConfig config) async {
     // Swapped for Sentry / PostHog implementations once their keys are set.
     ..registerSingleton<ErrorReporter>(const DebugErrorReporter())
     ..registerSingleton<Analytics>(DebugAnalytics())
-    ..registerSingleton<RegionDetector>(const PlatformRegionDetector());
+    ..registerSingleton<RegionDetector>(const PlatformRegionDetector())
+    // In memory until the Drift (SQLite) repository lands in Phase 2.
+    ..registerSingleton<LedgerRepository>(InMemoryLedgerRepository());
 }

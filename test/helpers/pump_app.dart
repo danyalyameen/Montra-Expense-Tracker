@@ -3,7 +3,12 @@ import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
+import 'package:expense_tracker/core/money/currency.dart';
+import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/features/ledger/data/default_categories.dart';
+import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,13 +23,57 @@ class FakeRegionDetector implements RegionDetector {
   Future<String?> detectCountryCode() async => countryCode;
 }
 
+/// A small realistic ledger in [currency] for widget tests.
+LedgerSnapshot sampleLedger({Currency currency = Currency.usd, DateTime? now}) {
+  final today = now ?? DateTime.now();
+  Money m(int major) => Money(major * currency.minorUnitsPerMajor, currency);
+  return LedgerSnapshot(
+    categories: defaultCategories,
+    wallets: [
+      Wallet(
+        id: 'cash',
+        name: 'Cash',
+        type: WalletType.cash,
+        openingBalance: m(100),
+      ),
+      Wallet(
+        id: 'bank',
+        name: 'Bank',
+        type: WalletType.bank,
+        openingBalance: m(1000),
+      ),
+    ],
+    transactions: [
+      LedgerTransaction(
+        id: 't-salary',
+        type: TransactionType.income,
+        amount: m(3000),
+        walletId: 'bank',
+        categoryId: 'salary',
+        note: 'Monthly salary',
+        occurredAt: DateTime(today.year, today.month, 1, 9),
+      ),
+      LedgerTransaction(
+        id: 't-food',
+        type: TransactionType.expense,
+        amount: m(45),
+        walletId: 'cash',
+        categoryId: 'food',
+        note: 'Groceries',
+        occurredAt: today.subtract(const Duration(minutes: 5)),
+      ),
+    ],
+  );
+}
+
 extension PumpApp on WidgetTester {
-  /// Pumps the whole app at [size] logical pixels.
-  Future<void> pumpApp({
+  /// Pumps the whole app at [size] logical pixels and returns its ledger.
+  Future<InMemoryLedgerRepository> pumpApp({
     Size size = const Size(390, 844),
     String? country = 'US',
     String initialLocation = AppRoutes.home,
     AppConfig config = const AppConfig.local(),
+    LedgerSnapshot? ledger,
 
     /// Pages with endless animations (skeleton shimmer) never settle; pass
     /// `false` and pump frames manually instead.
@@ -34,10 +83,12 @@ extension PumpApp on WidgetTester {
       ..devicePixelRatio = 1
       ..physicalSize = size;
     addTearDown(view.reset);
+    final repository = InMemoryLedgerRepository(seed: ledger);
     await pumpWidget(
       App(
         config: config,
         regionDetector: FakeRegionDetector(country),
+        ledgerRepository: repository,
         initialLocation: initialLocation,
       ),
     );
@@ -47,6 +98,7 @@ extension PumpApp on WidgetTester {
       await pump();
       await pump(const Duration(milliseconds: 600));
     }
+    return repository;
   }
 
   /// Pumps a single widget with the app theme and the providers that design

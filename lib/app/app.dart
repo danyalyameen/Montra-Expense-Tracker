@@ -7,6 +7,8 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
+import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,12 +19,14 @@ class App extends StatefulWidget {
   const App({
     required this.config,
     required this.regionDetector,
+    required this.ledgerRepository,
     this.initialLocation = AppRoutes.home,
     super.key,
   });
 
   final AppConfig config;
   final RegionDetector regionDetector;
+  final LedgerRepository ledgerRepository;
   final String initialLocation;
 
   @override
@@ -48,6 +52,7 @@ class _AppState extends State<App> {
         providers: [
           BlocProvider(create: (_) => ThemeModeCubit()),
           BlocProvider(create: (_) => PrivacyModeCubit()),
+          BlocProvider(create: (_) => LedgerCubit(widget.ledgerRepository)),
           BlocProvider(
             create: (_) {
               final cubit = CurrencyCubit(widget.regionDetector);

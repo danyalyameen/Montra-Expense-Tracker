@@ -12,10 +12,13 @@ import 'package:expense_tracker/app/app.dart';
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
+import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'demo_ledger.dart'; // ignore: always_use_package_imports
 
 const String _outputDir = String.fromEnvironment(
   'SCREENSHOT_DIR',
@@ -90,6 +93,7 @@ Future<GlobalKey> _pumpApp(
   String location = AppRoutes.home,
   String country = 'PK',
   bool settle = true,
+  bool demoData = true,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -102,6 +106,9 @@ Future<GlobalKey> _pumpApp(
       child: App(
         config: const AppConfig.local(),
         regionDetector: _FixedRegion(country),
+        ledgerRepository: InMemoryLedgerRepository(
+          seed: demoData ? demoLedger(DateTime.now()) : null,
+        ),
         initialLocation: location,
       ),
     ),
@@ -136,66 +143,80 @@ void main() {
 
   _screenshot('home', (tester) async {
     final key = await _pumpApp(tester, size: phone);
-    await _capture(tester, key, '01_home_light');
+    await _capture(tester, key, '01_home');
 
-    await tester.tap(find.bySemanticsLabel('Hide amounts'));
+    await tester.tap(find.bySemanticsLabel('Add transaction'));
     await tester.pumpAndSettle();
-    await _capture(tester, key, '02_home_privacy_mode');
+    await _capture(tester, key, '02_add_menu');
+
+    await tester.tap(find.bySemanticsLabel('Add expense'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '2450');
+    await tester.tap(find.text('Category'));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '04_category_picker');
+    await tester.tap(find.bySemanticsLabel('Food & Drinks'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Lunch with team');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '03_add_expense');
   });
 
-  _screenshot('settings and currency', (tester) async {
+  _screenshot('transactions', (tester) async {
     final key = await _pumpApp(
       tester,
       size: phone,
-      location: AppRoutes.settings,
+      location: AppRoutes.transactions,
     );
-    await _capture(tester, key, '03_settings');
+    await _capture(tester, key, '05_transactions');
 
-    await tester.tap(find.text('Currency'));
+    await tester.tap(find.text('Groceries at Imtiaz'));
     await tester.pumpAndSettle();
-    await _capture(tester, key, '04_currency_picker');
+    await _capture(tester, key, '06_transaction_details');
   });
 
-  _screenshot('gallery', (tester) async {
-    const tall = Size(390, 1900);
-    final key = await _pumpApp(
-      tester,
-      size: tall,
-      location: AppRoutes.componentGallery,
-      settle: false,
-    );
-    await _capture(tester, key, '05_gallery_loading');
-
-    await tester.tap(find.text('Show content'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Celebrate'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 550));
-    await _capture(tester, key, '06_gallery_celebration');
-    await tester.pumpAndSettle();
+  _screenshot('budget', (tester) async {
+    final key = await _pumpApp(tester, size: phone, location: AppRoutes.budget);
+    await _capture(tester, key, '07_budget');
   });
 
-  _screenshot('dark mode', (tester) async {
+  _screenshot('profile', (tester) async {
     final key = await _pumpApp(
       tester,
       size: phone,
-      location: AppRoutes.settings,
+      location: AppRoutes.profile,
     );
+    await _capture(tester, key, '08_profile');
+
+    final wallets = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.wallets,
+    );
+    await _capture(tester, wallets, '09_wallets');
+  });
+
+  _screenshot('dark and empty', (tester) async {
+    final key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.profile,
+    );
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.bySemanticsLabel('Home'));
     await tester.pumpAndSettle();
-    await _capture(tester, key, '07_home_dark');
+    await _capture(tester, key, '10_home_dark');
+
+    final empty = await _pumpApp(tester, size: phone, demoData: false);
+    await _capture(tester, empty, '11_home_new_user');
   });
 
   _screenshot('tablet', (tester) async {
-    final key = await _pumpApp(
-      tester,
-      size: const Size(1194, 834),
-      location: AppRoutes.settings,
-      country: 'DE',
-    );
-    await _capture(tester, key, '08_tablet_settings');
+    final key = await _pumpApp(tester, size: const Size(1194, 834));
+    await _capture(tester, key, '12_tablet_home');
   });
 }

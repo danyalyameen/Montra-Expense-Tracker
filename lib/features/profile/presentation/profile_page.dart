@@ -1,0 +1,272 @@
+import 'package:expense_tracker/app/router/app_router.dart';
+import 'package:expense_tracker/core/config/app_config.dart';
+import 'package:expense_tracker/core/design_system/components/glass.dart';
+import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
+import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
+import 'package:expense_tracker/core/design_system/components/page_scaffold.dart';
+import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
+import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
+import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
+import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
+import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
+import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The original app's Profile tab: who you are, your accounts (wallets) and
+/// settings. Free users have no sign-in; Pro adds an account for sync.
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key});
+
+  static String themeLabel(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => 'Match system',
+    ThemeMode.light => 'Light',
+    ThemeMode.dark => 'Dark',
+  };
+
+  static String currencySubtitle(CurrencyState state) => switch (state.source) {
+    CurrencySource.detected => '${state.currency.name}, set for your region',
+    CurrencySource.manual || CurrencySource.fallback => state.currency.name,
+  };
+
+  Future<void> _pickTheme(BuildContext context, ThemeMode current) async {
+    final cubit = context.read<ThemeModeCubit>();
+    final mode = await showGlassSheet<ThemeMode>(
+      context,
+      title: 'Appearance',
+      builder: (sheetContext) => GroupedSection(
+        children: [
+          for (final mode in ThemeMode.values)
+            GroupedRow(
+              title: themeLabel(mode),
+              trailing: mode == current
+                  ? Icon(AppIcons.check, color: sheetContext.colors.accent)
+                  : null,
+              onTap: () => Navigator.of(sheetContext).pop(mode),
+            ),
+        ],
+      ),
+    );
+    if (mode != null) cubit.select(mode);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final config = context.read<AppConfig>();
+    final walletCount = context.select<LedgerCubit, int>(
+      (c) => c.state.wallets.length,
+    );
+    final styles = context.textStyles;
+
+    return PageScaffold(
+      title: 'Profile',
+      children: [
+        const _ProfileCard(),
+        const SizedBox(height: AppSpacing.lg),
+        const _ProCard(),
+        const SizedBox(height: AppSpacing.xxl),
+        GroupedSection(
+          header: 'Account',
+          children: [
+            GroupedRow(
+              icon: AppIcons.cash,
+              title: 'Wallets',
+              subtitle: walletCount == 0
+                  ? 'Cash wallet is created with your first transaction'
+                  : '$walletCount ${walletCount == 1 ? 'wallet' : 'wallets'}',
+              showChevron: true,
+              onTap: () => context.push(AppRoutes.wallets),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xxl),
+        GroupedSection(
+          header: 'Preferences',
+          children: [
+            BlocBuilder<CurrencyCubit, CurrencyState>(
+              builder: (context, state) => GroupedRow(
+                icon: AppIcons.currency,
+                title: 'Currency',
+                subtitle: currencySubtitle(state),
+                trailing: Text(
+                  state.currency.code,
+                  style: styles.callout.copyWith(
+                    color: context.colors.labelSecondary,
+                  ),
+                ),
+                showChevron: true,
+                onTap: () => context.push(AppRoutes.currency),
+              ),
+            ),
+            BlocBuilder<ThemeModeCubit, ThemeMode>(
+              builder: (context, mode) => GroupedRow(
+                icon: AppIcons.appearance,
+                title: 'Appearance',
+                subtitle: themeLabel(mode),
+                showChevron: true,
+                onTap: () => _pickTheme(context, mode),
+              ),
+            ),
+            BlocBuilder<PrivacyModeCubit, bool>(
+              builder: (context, hidden) => GroupedRow(
+                icon: hidden ? AppIcons.hideAmounts : AppIcons.showAmounts,
+                title: 'Hide amounts',
+                subtitle: 'Mask balances when using the app in public',
+                trailing: Switch.adaptive(
+                  value: hidden,
+                  onChanged: (value) =>
+                      context.read<PrivacyModeCubit>().set(hidden: value),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (!config.isProduction) ...[
+          const SizedBox(height: AppSpacing.xxl),
+          GroupedSection(
+            header: 'Developer',
+            children: [
+              GroupedRow(
+                icon: AppIcons.gallery,
+                title: 'Component gallery',
+                subtitle: 'Motion, loading states and celebration',
+                showChevron: true,
+                onTap: () => context.push(AppRoutes.componentGallery),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppSpacing.xxl),
+        const GroupedSection(
+          header: 'About',
+          children: [
+            GroupedRow(
+              icon: AppIcons.info,
+              title: 'Version',
+              trailing: Text('1.0.0'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final styles = context.textStyles;
+    return GlassSurface(
+      borderRadius: BorderRadius.circular(AppRadii.xxl),
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Row(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [colors.accent.withValues(alpha: 0.7), colors.accent],
+              ),
+              border: Border.all(color: colors.glassHighlight, width: 3),
+            ),
+            child: Icon(AppIcons.user, size: 30, color: colors.onAccent),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Free plan', style: styles.title3),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  'Everything stays private on this device.',
+                  style: styles.footnote,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What Pro adds. Purchases arrive with the payments phase.
+class _ProCard extends StatelessWidget {
+  const _ProCard();
+
+  @override
+  Widget build(BuildContext context) {
+    const white = Color(0xFFFFFFFF);
+    final styles = context.textStyles;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.xxl),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF14B8A6), Color(0xFF0B6E61)],
+        ),
+        border: Border.all(color: const Color(0x40FFFFFF)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x400B6E61),
+            blurRadius: 24,
+            spreadRadius: -6,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(AppIcons.pro, color: white, size: 22),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text('Pro', style: styles.title3.copyWith(color: white)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0x33FFFFFF),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                child: Text(
+                  'Coming soon',
+                  style: styles.caption.copyWith(color: white),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Back up and sync your money securely across devices.',
+            style: styles.callout.copyWith(color: white),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            r'$4.99 a month or $49.99 a year',
+            style: styles.footnote.copyWith(
+              color: white.withValues(alpha: 0.8),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
