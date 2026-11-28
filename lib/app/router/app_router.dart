@@ -1,5 +1,7 @@
 import 'package:expense_tracker/features/budgets/presentation/budgets_page.dart';
+import 'package:expense_tracker/features/dev/presentation/component_gallery_page.dart';
 import 'package:expense_tracker/features/home/presentation/home_page.dart';
+import 'package:expense_tracker/features/settings/presentation/currency_picker_page.dart';
 import 'package:expense_tracker/features/settings/presentation/settings_page.dart';
 import 'package:expense_tracker/features/shell/presentation/app_shell.dart';
 import 'package:expense_tracker/features/transactions/presentation/transactions_page.dart';
@@ -11,6 +13,8 @@ abstract final class AppRoutes {
   static const String transactions = '/transactions';
   static const String budgets = '/budgets';
   static const String settings = '/settings';
+  static const String currency = '/settings/currency';
+  static const String componentGallery = '/settings/gallery';
 }
 
 GoRouter createRouter({String initialLocation = AppRoutes.home}) {
@@ -52,6 +56,16 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
               GoRoute(
                 path: AppRoutes.settings,
                 builder: (context, state) => const SettingsPage(),
+                routes: [
+                  GoRoute(
+                    path: 'currency',
+                    builder: (context, state) => const CurrencyPickerPage(),
+                  ),
+                  GoRoute(
+                    path: 'gallery',
+                    builder: (context, state) => const ComponentGalleryPage(),
+                  ),
+                ],
               ),
             ],
           ),

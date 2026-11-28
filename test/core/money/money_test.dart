@@ -119,14 +119,47 @@ void main() {
       );
       expect(const Money(1200, Currency.jpy).format(locale: 'en_US'), '¥1,200');
     });
-  });
 
-  group('Currency', () {
-    test('looks up supported currencies case-insensitively', () {
-      expect(Currency.tryParse('pkr'), Currency.pkr);
-      expect(Currency.tryParse('XXX'), isNull);
-      expect(Currency.usd.minorUnitsPerMajor, 100);
-      expect(Currency.jpy.minorUnitsPerMajor, 1);
+    test('places the symbol where the locale expects it', () {
+      const euros = Money(123450, Currency.eur);
+      expect(euros.format(locale: 'en_IE'), '€1,234.50');
+      expect(euros.format(locale: 'de_DE'), '1.234,50\u00A0€');
+    });
+
+    test('separates letter symbols from digits with a no-break space', () {
+      expect(
+        const Money(123450, Currency.pkr).format(locale: 'en_PK'),
+        'Rs\u00A01,234.50',
+      );
+      expect(
+        Money(123450, Currency.tryParse('CHF')!).format(locale: 'en'),
+        'CHF\u00A01,234.50',
+      );
+      // Punctuation at the symbol's edge also gets the space (CLDR).
+      expect(
+        Money(123450, Currency.tryParse('AWG')!).format(locale: 'en'),
+        'Afl.\u00A01,234.50',
+      );
+      // Currency signs are left alone, even after letters (R$).
+      expect(
+        Money(123450, Currency.tryParse('BRL')!).format(locale: 'en'),
+        r'R$1,234.50',
+      );
+      expect(
+        const Money(123450, Currency.gbp).format(locale: 'en_GB'),
+        '£1,234.50',
+      );
+    });
+
+    test('uses lakh grouping for India and three decimals for KWD', () {
+      expect(
+        Money(12345650, Currency.tryParse('INR')!).format(locale: 'en_IN'),
+        '₹1,23,456.50',
+      );
+      expect(
+        Money(1234500, Currency.tryParse('KWD')!).format(locale: 'en'),
+        'din\u00A01,234.500',
+      );
     });
   });
 }

@@ -25,6 +25,16 @@ final class AppConfig {
     required this.revenueCatGoogleApiKey,
   });
 
+  /// A development config with no service keys, for tests and offline work.
+  const AppConfig.local()
+    : environment = AppEnvironment.dev,
+      sentryDsn = '',
+      posthogApiKey = '',
+      posthogHost = '',
+      supabaseUrl = '',
+      supabaseAnonKey = '',
+      revenueCatGoogleApiKey = '';
+
   factory AppConfig.fromEnvironment() => AppConfig(
     environment: AppEnvironment.fromName(
       const String.fromEnvironment('APP_ENV', defaultValue: 'dev'),

@@ -1,40 +1,49 @@
-import 'package:expense_tracker/app/app.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  Future<void> pumpAppAt(WidgetTester tester, Size logicalSize) async {
-    tester.view
-      ..devicePixelRatio = 1
-      ..physicalSize = logicalSize;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(const App());
-    await tester.pumpAndSettle();
-  }
+import '../../helpers/pump_app.dart';
 
+void main() {
   testWidgets('phones get a bottom navigation bar', (tester) async {
-    await pumpAppAt(tester, const Size(390, 844));
+    await tester.pumpApp();
 
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
   });
 
   testWidgets('tablets get a navigation rail', (tester) async {
-    await pumpAppAt(tester, const Size(820, 1180));
+    await tester.pumpApp(size: const Size(820, 1180));
 
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets('large screens get an extended rail', (tester) async {
-    await pumpAppAt(tester, const Size(1366, 1024));
+    await tester.pumpApp(size: const Size(1366, 1024));
 
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
     expect(rail.extended, isTrue);
   });
 
+  testWidgets('page content starts at the leading gutter', (tester) async {
+    await tester.pumpApp();
+    // 16dp phone gutter; regression test for titles drifting to the center.
+    expect(tester.getTopLeft(find.text('Your money at a glance')).dx, 16);
+  });
+
+  testWidgets('tablet content is capped and aligned to the column', (
+    tester,
+  ) async {
+    await tester.pumpApp(size: const Size(1366, 1024));
+    final card = tester.getRect(find.text('Total balance'));
+    final subtitle = tester.getRect(find.text('Your money at a glance'));
+    // Title and card share the same leading edge inside the 960dp column.
+    expect(subtitle.left, lessThanOrEqualTo(card.left));
+    expect(subtitle.left, lessThan(1366 / 2));
+  });
+
   testWidgets('switching tabs shows the matching page', (tester) async {
-    await pumpAppAt(tester, const Size(390, 844));
+    await tester.pumpApp();
     expect(find.text('Your money at a glance'), findsOneWidget);
 
     await tester.tap(find.text('Budgets'));
@@ -47,7 +56,7 @@ void main() {
   });
 
   testWidgets('choosing Dark switches the app theme', (tester) async {
-    await pumpAppAt(tester, const Size(390, 844));
+    await tester.pumpApp();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
 
@@ -62,7 +71,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await pumpAppAt(tester, const Size(320, 640));
+    await tester.pumpApp(size: const Size(320, 640), country: 'PK');
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
 

@@ -20,4 +20,16 @@ abstract final class AppIcons {
   // Content
   static const IconData wallet = LucideIcons.wallet;
   static const IconData pro = LucideIcons.crown;
+  static const IconData currency = LucideIcons.coins;
+  static const IconData showAmounts = LucideIcons.eye;
+  static const IconData hideAmounts = LucideIcons.eyeOff;
+  static const IconData celebrate = LucideIcons.partyPopper;
+  static const IconData gallery = LucideIcons.sparkles;
+
+  // Controls
+  static const IconData chevronRight = LucideIcons.chevronRight;
+  static const IconData check = LucideIcons.check;
+  static const IconData search = LucideIcons.search;
+  static const IconData add = LucideIcons.plus;
+  static const IconData subtract = LucideIcons.minus;
 }

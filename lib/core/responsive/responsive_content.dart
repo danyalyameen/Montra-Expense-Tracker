@@ -27,9 +27,14 @@ class ResponsiveContent extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidthFor(size)),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: gutterFor(size)),
-          child: child,
+        // Fill the available width (up to the max), so content lines up on
+        // the leading edge instead of shrinking to fit and centering.
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: gutterFor(size)),
+            child: child,
+          ),
         ),
       ),
     );

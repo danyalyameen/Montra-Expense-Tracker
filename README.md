@@ -63,6 +63,21 @@ flutter test
 CI (`.github/workflows/ci.yml`) runs formatting, analysis and tests, then
 builds a debug APK on every push.
 
+Render screens to PNG for design review (no device needed):
+
+```bash
+flutter test tool/screenshots/render_screenshots_test.dart --dart-define=SCREENSHOT_DIR=build/screenshots
+```
+
+## Currencies
+
+The user's currency is picked automatically from their country (SIM country
+on Android, the Region setting on iOS, then the device locale) and can be
+changed in Settings. Currency names, decimals and the country-to-currency map
+are generated from Unicode CLDR into `lib/core/money/currency_data.dart`;
+see `tool/generate_currency_data.dart` to regenerate. Where the symbol goes
+(`€1,234.50` vs `1.234,50 €`) follows the user's locale.
+
 ## Release signing
 
 Copy `android/key.properties.example` to `android/key.properties` (git-ignored)

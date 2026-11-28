@@ -82,14 +82,53 @@ final class Money extends Equatable implements Comparable<Money> {
     return minorUnits.compareTo(other.minorUnits);
   }
 
-  /// Formats for display, e.g. `$1,234.50`, using the given or current locale.
+  /// Formats for display using the given locale, or `Intl.defaultLocale`.
+  ///
+  /// Where the symbol goes is decided by the *locale*, following CLDR:
+  /// EUR is `€1,234.50` in Ireland but `1.234,50 €` in Germany. Text-like
+  /// symbols get a non-breaking space next to the digits (`Rs 1,234.50`).
   String format({String? locale}) {
     final formatter = NumberFormat.simpleCurrency(
       locale: locale,
       name: currency.code,
       decimalDigits: currency.decimalDigits,
     );
-    return formatter.format(minorUnits / currency.minorUnitsPerMajor);
+    final text = formatter.format(minorUnits / currency.minorUnitsPerMajor);
+    return _withCurrencySpacing(text, formatter.currencySymbol);
+  }
+
+  /// Unicode symbols (`$`, `€`, `₹`) and separators: no space needed.
+  static final RegExp _symbolOrSpace = RegExp(r'[\p{S}\p{Z}]', unicode: true);
+  static final RegExp _digit = RegExp(r'\p{Nd}', unicode: true);
+  static const String _nbsp = '\u00A0';
+
+  /// CLDR "currencySpacing": when the symbol's edge next to the number is
+  /// not itself a symbol or space (`[[:^S:]&[:^Z:]]`), insert a no-break
+  /// space. So `Rs1,000` becomes `Rs 1,000` and `Af.1,000` becomes
+  /// `Af. 1,000`, while `$1,000` and `R$1,000` stay as they are. `intl` does
+  /// not apply this rule itself.
+  static String _withCurrencySpacing(String text, String symbol) {
+    if (symbol.isEmpty) return text;
+    final start = text.indexOf(symbol);
+    if (start < 0) return text;
+    final end = start + symbol.length;
+
+    final symbolThenDigit =
+        end < text.length &&
+        _digit.hasMatch(text[end]) &&
+        !_symbolOrSpace.hasMatch(symbol[symbol.length - 1]);
+    if (symbolThenDigit) {
+      return '${text.substring(0, end)}$_nbsp${text.substring(end)}';
+    }
+
+    final digitThenSymbol =
+        start > 0 &&
+        _digit.hasMatch(text[start - 1]) &&
+        !_symbolOrSpace.hasMatch(symbol[0]);
+    if (digitThenSymbol) {
+      return '${text.substring(0, start)}$_nbsp${text.substring(start)}';
+    }
+    return text;
   }
 
   void _requireSameCurrency(Money other) {

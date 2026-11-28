@@ -1,15 +1,28 @@
+import 'dart:async';
+
 import 'package:expense_tracker/app/router/app_router.dart';
+import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/config/brand.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
+import 'package:expense_tracker/core/locale/region_detector.dart';
+import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class App extends StatefulWidget {
-  const App({this.initialLocation = AppRoutes.home, super.key});
+  const App({
+    required this.config,
+    required this.regionDetector,
+    this.initialLocation = AppRoutes.home,
+    super.key,
+  });
 
+  final AppConfig config;
+  final RegionDetector regionDetector;
   final String initialLocation;
 
   @override
@@ -29,22 +42,36 @@ class _AppState extends State<App> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => ThemeModeCubit(),
-      child: BlocBuilder<ThemeModeCubit, ThemeMode>(
-        builder: (context, themeMode) => MaterialApp.router(
-          title: Brand.appName,
-          debugShowCheckedModeBanner: false,
-          themeMode: themeMode,
-          theme: buildMaterialTheme(AppThemeData.light),
-          darkTheme: buildMaterialTheme(AppThemeData.dark),
-          routerConfig: _router,
-          builder: (context, child) => AppTheme(
-            data: AppThemeData.forBrightness(Theme.of(context).brightness),
-            // Respect the user's text size, but cap it so layouts stay usable.
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 2,
-              child: child ?? const SizedBox.shrink(),
+    return RepositoryProvider.value(
+      value: widget.config,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(create: (_) => ThemeModeCubit()),
+          BlocProvider(create: (_) => PrivacyModeCubit()),
+          BlocProvider(
+            create: (_) {
+              final cubit = CurrencyCubit(widget.regionDetector);
+              unawaited(cubit.detect());
+              return cubit;
+            },
+          ),
+        ],
+        child: BlocBuilder<ThemeModeCubit, ThemeMode>(
+          builder: (context, themeMode) => MaterialApp.router(
+            title: Brand.appName,
+            debugShowCheckedModeBanner: false,
+            themeMode: themeMode,
+            theme: buildMaterialTheme(AppThemeData.light),
+            darkTheme: buildMaterialTheme(AppThemeData.dark),
+            routerConfig: _router,
+            builder: (context, child) => AppTheme(
+              data: AppThemeData.forBrightness(Theme.of(context).brightness),
+              // Respect the user's text size, but cap it so layouts stay
+              // usable.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 2,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),

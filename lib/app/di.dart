@@ -1,4 +1,5 @@
 import 'package:expense_tracker/core/config/app_config.dart';
+import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
 import 'package:get_it/get_it.dart';
@@ -13,5 +14,6 @@ Future<void> configureDependencies(AppConfig config) async {
     ..registerSingleton<AppConfig>(config)
     // Swapped for Sentry / PostHog implementations once their keys are set.
     ..registerSingleton<ErrorReporter>(const DebugErrorReporter())
-    ..registerSingleton<Analytics>(DebugAnalytics());
+    ..registerSingleton<Analytics>(DebugAnalytics())
+    ..registerSingleton<RegionDetector>(const PlatformRegionDetector());
 }

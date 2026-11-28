@@ -5,11 +5,20 @@ import 'package:expense_tracker/app/app.dart';
 import 'package:expense_tracker/app/app_bloc_observer.dart';
 import 'package:expense_tracker/app/di.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
+import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart';
 
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Format numbers, dates and currencies the way the user's region does
+  // (e.g. `en_PK`, `de_DE`). intl falls back to the language when it has no
+  // data for the exact region.
+  Intl.defaultLocale = Intl.canonicalizedLocale(
+    PlatformDispatcher.instance.locale.toString(),
+  );
 
   await configureDependencies(AppConfig.fromEnvironment());
   final reporter = getIt<ErrorReporter>();
@@ -32,5 +41,7 @@ Future<void> bootstrap() async {
 
   Bloc.observer = AppBlocObserver(reporter);
 
-  runApp(const App());
+  runApp(
+    App(config: getIt<AppConfig>(), regionDetector: getIt<RegionDetector>()),
+  );
 }
