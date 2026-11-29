@@ -49,6 +49,7 @@ LedgerSnapshot demoLedger(DateTime now) {
       ),
     ],
     transactions: [
+      ..._history(now, rs),
       expense('e1', 4580, 'food', 'Groceries at Imtiaz', at(0, 10, 15)),
       expense('e2', 650, 'transport', 'Careem to office', at(0, 8, 40)),
       expense(
@@ -259,4 +260,45 @@ LedgerSnapshot demoLedger(DateTime now) {
       ),
     ],
   );
+}
+
+/// Five earlier months of salary, rent and everyday spending, varied a
+/// little each month, so the report's history charts have something to show.
+List<LedgerTransaction> _history(DateTime now, Money Function(int) rs) {
+  const spending = [
+    // (day, rupees, category, note)
+    (2, 45000, 'bills', 'Rent'),
+    (3, 6200, 'food', 'Groceries'),
+    (6, 3500, 'bills', 'Internet bill'),
+    (9, 2400, 'transport', 'Fuel'),
+    (12, 7800, 'shopping', 'Clothes'),
+    (15, 5400, 'food', 'Groceries'),
+    (18, 9100, 'bills', 'Electricity bill'),
+    (21, 2800, 'food', 'Dinner out'),
+    (25, 1100, 'subscriptions', 'Netflix'),
+    (27, 4300, 'food', 'Groceries'),
+  ];
+  return [
+    for (var back = 1; back <= 5; back++) ...[
+      LedgerTransaction(
+        id: 'h$back-salary',
+        type: TransactionType.income,
+        amount: rs(150000),
+        walletId: 'bank',
+        categoryId: 'salary',
+        note: 'Monthly salary',
+        occurredAt: DateTime(now.year, now.month - back, 1, 9),
+      ),
+      for (final (i, (day, rupees, category, note)) in spending.indexed)
+        LedgerTransaction(
+          id: 'h$back-$i',
+          type: TransactionType.expense,
+          amount: rs(rupees + (back * 37 + i * 53) % 9 * 250),
+          walletId: i.isEven ? 'bank' : 'cash',
+          categoryId: category,
+          note: note,
+          occurredAt: DateTime(now.year, now.month - back, day, 13),
+        ),
+    ],
+  ];
 }

@@ -87,6 +87,10 @@ class _TransactionsView extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         _MonthSummary(totals: totals),
+        const SizedBox(height: AppSpacing.md),
+        _ReportBanner(
+          onTap: () => context.push(AppRoutes.report(filter.month)),
+        ),
         if (visible.isEmpty)
           EmptyState(
             icon: AppIcons.transactions,
@@ -314,6 +318,48 @@ class _Chip extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "See your financial report", the entry point from the original app.
+class _ReportBanner extends StatelessWidget {
+  const _ReportBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return PressableScale(
+      onPressed: onTap,
+      semanticLabel: 'See your financial report',
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: colors.accent.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+        ),
+        child: Row(
+          children: [
+            Icon(AppIcons.report, color: colors.accent, size: 22),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                'See your financial report',
+                style: context.textStyles.callout.copyWith(
+                  color: colors.accent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(AppIcons.forward, color: colors.accent, size: 20),
+          ],
         ),
       ),
     );

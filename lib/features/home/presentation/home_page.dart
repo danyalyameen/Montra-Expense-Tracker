@@ -181,19 +181,29 @@ class _IncomeExpenseCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tapping either card opens this month's financial report.
+    void openReport() => context.push(AppRoutes.report(DateTime.now()));
     return Row(
       children: [
         Expanded(
-          child: _TotalCard(
-            type: TransactionType.income,
-            amount: totals.income,
+          child: PressableScale(
+            onPressed: openReport,
+            haptic: false,
+            child: _TotalCard(
+              type: TransactionType.income,
+              amount: totals.income,
+            ),
           ),
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
-          child: _TotalCard(
-            type: TransactionType.expense,
-            amount: totals.expense,
+          child: PressableScale(
+            onPressed: openReport,
+            haptic: false,
+            child: _TotalCard(
+              type: TransactionType.expense,
+              amount: totals.expense,
+            ),
           ),
         ),
       ],

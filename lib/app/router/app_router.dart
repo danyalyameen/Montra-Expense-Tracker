@@ -5,6 +5,7 @@ import 'package:expense_tracker/features/planning/presentation/create_budget_pag
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:expense_tracker/features/profile/presentation/profile_page.dart';
 import 'package:expense_tracker/features/profile/presentation/wallets_page.dart';
+import 'package:expense_tracker/features/reports/presentation/report_page.dart';
 import 'package:expense_tracker/features/settings/presentation/currency_picker_page.dart';
 import 'package:expense_tracker/features/shell/presentation/app_shell.dart';
 import 'package:expense_tracker/features/transactions/presentation/add/add_transaction_page.dart';
@@ -27,6 +28,8 @@ abstract final class AppRoutes {
       '/plan?section=${section.name}';
   static String addTransaction(TransactionType type) => '/add/${type.name}';
   static String transactionDetails(String id) => '/transaction/$id';
+  static String report(DateTime month) =>
+      '/report?month=${month.year}-${month.month}';
   static String createBudget(DateTime month) =>
       '/create-budget?month=${month.year}-${month.month}';
 }
@@ -113,22 +116,30 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
             TransactionDetailsPage(id: state.pathParameters['id']!),
       ),
       GoRoute(
+        path: '/report',
+        builder: (context, state) =>
+            ReportPage(initialMonth: _monthParam(state.uri.queryParameters)),
+      ),
+      GoRoute(
         path: '/create-budget',
-        pageBuilder: (context, state) {
-          final parts = (state.uri.queryParameters['month'] ?? '').split('-');
-          final now = DateTime.now();
-          final month = parts.length == 2
-              ? DateTime(
-                  int.tryParse(parts[0]) ?? now.year,
-                  int.tryParse(parts[1]) ?? now.month,
-                )
-              : DateTime(now.year, now.month);
-          return MaterialPage(
-            fullscreenDialog: true,
-            child: CreateBudgetPage(month: month),
-          );
-        },
+        pageBuilder: (context, state) => MaterialPage(
+          fullscreenDialog: true,
+          child: CreateBudgetPage(
+            month: _monthParam(state.uri.queryParameters),
+          ),
+        ),
       ),
     ],
+  );
+}
+
+/// Reads `month=YYYY-M` from a route, defaulting to the current month.
+DateTime _monthParam(Map<String, String> query) {
+  final parts = (query['month'] ?? '').split('-');
+  final now = DateTime.now();
+  if (parts.length != 2) return DateTime(now.year, now.month);
+  return DateTime(
+    int.tryParse(parts[0]) ?? now.year,
+    int.tryParse(parts[1]) ?? now.month,
   );
 }

@@ -207,6 +207,15 @@ void main() {
     }
   });
 
+  _screenshot('report', (tester) async {
+    final key = await _pumpApp(
+      tester,
+      size: const Size(390, 2700),
+      location: AppRoutes.report(DateTime.now()),
+    );
+    await _capture(tester, key, '13_report');
+  });
+
   _screenshot('profile', (tester) async {
     final key = await _pumpApp(
       tester,
