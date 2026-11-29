@@ -87,6 +87,8 @@ void main() {
       initialLocation: AppRoutes.profile,
       fileSharer: FakeFileSharer(shared),
     );
+    await tester.ensureVisible(find.text('Export data'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Export data'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('All time'));

@@ -7,6 +7,9 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/core/security/app_lock_cubit.dart';
+import 'package:expense_tracker/core/security/app_lock_gate.dart';
+import 'package:expense_tracker/core/security/device_auth.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
@@ -33,6 +36,7 @@ class App extends StatefulWidget {
     required this.reminderScheduler,
     this.initialLocation = AppRoutes.home,
     this.fileSharer = const SharePlusFileSharer(),
+    this.deviceAuth = const LocalDeviceAuth(),
     super.key,
   });
 
@@ -43,6 +47,7 @@ class App extends StatefulWidget {
   final ReminderScheduler reminderScheduler;
   final String initialLocation;
   final FileSharer fileSharer;
+  final DeviceAuth deviceAuth;
 
   @override
   State<App> createState() => _AppState();
@@ -106,6 +111,12 @@ class _AppState extends State<App> {
           BlocProvider(create: (_) => PrivacyModeCubit(widget.settings)),
           BlocProvider(create: (_) => LedgerCubit(widget.ledgerRepository)),
           BlocProvider(
+            create: (_) => AppLockCubit(
+              auth: widget.deviceAuth,
+              settings: widget.settings,
+            ),
+          ),
+          BlocProvider(
             lazy: false, // keeps scheduled reminders current from launch
             create: (context) => RemindersCubit(
               scheduler: widget.reminderScheduler,
@@ -139,7 +150,7 @@ class _AppState extends State<App> {
                 // usable.
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 2,
-                  child: child ?? const SizedBox.shrink(),
+                  child: AppLockGate(child: child ?? const SizedBox.shrink()),
                 ),
               ),
             ),

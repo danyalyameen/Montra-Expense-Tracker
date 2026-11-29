@@ -12,6 +12,7 @@ abstract final class SettingsKeys {
   static const String currency = 'currency';
   static const String privacyMode = 'privacy_mode';
   static const String billReminders = 'bill_reminders';
+  static const String appLock = 'app_lock';
 
   /// Preferences carried in a backup. Reminders are left out: a restored
   /// phone has to grant notification permission again.

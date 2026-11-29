@@ -8,6 +8,7 @@ import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/core/security/device_auth.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
@@ -83,6 +84,7 @@ extension PumpApp on WidgetTester {
     FileSharer fileSharer = const FakeFileSharer(),
     ReminderScheduler? reminderScheduler,
     SettingsStore? settings,
+    DeviceAuth deviceAuth = const FakeDeviceAuth(),
 
     /// Pages with endless animations (skeleton shimmer) never settle; pass
     /// `false` and pump frames manually instead.
@@ -102,6 +104,7 @@ extension PumpApp on WidgetTester {
         initialLocation: initialLocation,
         fileSharer: fileSharer,
         reminderScheduler: reminderScheduler ?? FakeReminderScheduler(),
+        deviceAuth: deviceAuth,
       ),
     );
     if (settle) {
@@ -185,4 +188,18 @@ class FakeReminderScheduler implements ReminderScheduler {
 
   @override
   Stream<String> get taps => tapController.stream;
+}
+
+/// A phone lock that passes or fails as told.
+class FakeDeviceAuth implements DeviceAuth {
+  const FakeDeviceAuth({this.available = true, this.passes = true});
+
+  final bool available;
+  final bool passes;
+
+  @override
+  Future<bool> isAvailable() async => available;
+
+  @override
+  Future<bool> authenticate(String reason) async => passes;
 }

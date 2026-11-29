@@ -9,6 +9,7 @@ import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/core/security/app_lock_cubit.dart';
 import 'package:expense_tracker/features/backup/presentation/backup_actions.dart';
 import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -54,6 +55,38 @@ class ProfilePage extends StatelessWidget {
       ),
     );
     if (mode != null) cubit.select(mode);
+  }
+
+  Future<void> _setAppLock(
+    BuildContext context, {
+    required bool enabled,
+  }) async {
+    final result = await context.read<AppLockCubit>().setEnabled(
+      enabled: enabled,
+    );
+    if (result != AppLockChange.unavailable || !context.mounted) return;
+    await showGlassSheet<void>(
+      context,
+      title: 'Set a screen lock first',
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'App lock uses your phone\'s fingerprint, face or PIN. Add one '
+            "in your phone's Settings, then turn app lock on.",
+            textAlign: TextAlign.center,
+            style: sheetContext.textStyles.subheadline,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          AppButton(
+            label: 'OK',
+            expanded: true,
+            onPressed: () => Navigator.of(sheetContext).pop(),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _setReminders(
@@ -153,6 +186,17 @@ class ProfilePage extends StatelessWidget {
                 trailing: Switch.adaptive(
                   value: enabled,
                   onChanged: (value) => _setReminders(context, enabled: value),
+                ),
+              ),
+            ),
+            BlocBuilder<AppLockCubit, AppLockState>(
+              builder: (context, lock) => GroupedRow(
+                icon: AppIcons.lock,
+                title: 'App lock',
+                subtitle: 'Fingerprint, face or phone PIN to open the app',
+                trailing: Switch.adaptive(
+                  value: lock.enabled,
+                  onChanged: (value) => _setAppLock(context, enabled: value),
                 ),
               ),
             ),

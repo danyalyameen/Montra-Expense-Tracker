@@ -185,6 +185,8 @@ void main() {
         initialLocation: AppRoutes.profile,
         fileSharer: FakeFileSharer(shared),
       );
+      await tester.ensureVisible(find.text('Back up'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Back up'));
       await tester.pumpAndSettle();
 
@@ -201,6 +203,8 @@ void main() {
       );
       expect(ledger.current.transactions, isEmpty);
 
+      await tester.ensureVisible(find.text('Restore from backup'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Restore from backup'));
       await tester.pumpAndSettle();
       expect(find.text('Restore this backup?'), findsOneWidget);
@@ -221,6 +225,8 @@ void main() {
         initialLocation: AppRoutes.profile,
         fileSharer: const FakeFileSharer(null, '{"app": "something else"}'),
       );
+      await tester.ensureVisible(find.text('Restore from backup'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Restore from backup'));
       await tester.pumpAndSettle();
       expect(find.text('Cannot restore this file'), findsOneWidget);
