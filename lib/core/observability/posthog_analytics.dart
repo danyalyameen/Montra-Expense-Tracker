@@ -17,7 +17,10 @@ final class PostHogAnalytics implements Analytics {
       ..host = config.posthogHost
       ..captureApplicationLifecycleEvents = true
       ..personProfiles = PostHogPersonProfiles.never
-      ..sessionReplay = false;
+      ..sessionReplay = false
+      // Nothing is captured, app lifecycle events included, until the
+      // user accepts.
+      ..optOut = !enabled;
     await Posthog().setup(options);
     final analytics = PostHogAnalytics._();
     await analytics.setEnabled(enabled: enabled);

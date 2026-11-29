@@ -15,7 +15,7 @@ App ──publishable keys only──▶ Supabase (Auth + Postgres with RLS)
  │                                └─▶ Cloudflare R2 (receipt photos, presigned URLs)
  ├──▶ RevenueCat ──▶ Google Play Billing
  ├──▶ Sentry (crashes, no personal data)
- └──▶ PostHog (anonymous funnels, users can turn it off)
+ └──▶ PostHog (anonymous funnels, only after the user accepts)
 ```
 
 ## Keys: where each one goes
@@ -143,8 +143,8 @@ does not send a Supabase token). The other three require a signed-in user.
 - **PostHog**: copy the project API key to `POSTHOG_API_KEY` and set
   `POSTHOG_HOST` to `https://us.i.posthog.com` or `https://eu.i.posthog.com`.
   Events never contain amounts, names, notes or emails. There are no
-  person profiles and no session replay. Users can turn it off in
-  Profile → Share anonymous usage.
+  person profiles and no session replay. Nothing is sent until the user
+  taps Accept on the first-launch question (PostHog starts opted out).
 
 Funnels to build in PostHog: `app_opened → first_transaction_added`,
 `paywall_viewed → purchase_started → purchase_completed`,

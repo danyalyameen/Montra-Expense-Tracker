@@ -5,16 +5,16 @@ decisions; the rest is already done in the code.
 
 ## 1. Identity (you)
 
-- [ ] Final app name: `Brand.appName` (`lib/core/config/brand.dart`),
-      `android/app/src/main/res/values/strings.xml`, `CFBundleDisplayName`
-      in `ios/Runner/Info.plist`.
-- [ ] Final package name, replacing `com.example.expense_tracker`:
-      `applicationId` and `namespace` in `android/app/build.gradle.kts`, the
-      folder of `MainActivity.kt`, and the iOS bundle ID. Play rejects
-      `com.example`, and it can never change after the first upload.
+- [x] App name **Tilly**, by **DevNest Lab LLC** (`lib/core/config/brand.dart`,
+      `strings.xml`, `Info.plist`).
+- [x] Package name **`com.devnestlab.tilly`** (Android and iOS). It can never
+      change after the first upload.
+- [ ] Trademark search for "Tilly" in classes 9 and 36: USPTO, UKIPO, EUIPO.
 - [ ] App icon (`flutter_launcher_icons` or replace `mipmap-*`).
-- [ ] Publish the privacy policy (`docs/privacy-policy.md`) and terms, then
-      set `Brand.privacyUrl`, `Brand.termsUrl` and `Brand.supportEmail`.
+- [ ] Publish the privacy policy (`docs/privacy-policy.md`) at
+      `https://devnestlab.com/tilly/privacy` and terms at
+      `https://devnestlab.com/tilly/terms`, and create the mailbox
+      `support@devnestlab.com` (or change them in `Brand`).
 
 ## 2. Services (you, see `docs/backend.md`)
 
@@ -94,7 +94,7 @@ phone does not count):
 | Financial info → Purchase history | Yes | No | Yes, only with Pro | App functionality |
 | Financial info → Other financial info (synced records) | Yes | No | Yes, only with cloud sync | App functionality |
 | Photos and videos → Photos (receipts) | Yes | No | Yes, only with cloud sync | App functionality |
-| App activity → App interactions | Yes | No | Yes, can be turned off | Analytics |
+| App activity → App interactions | Yes | No | Yes, only if the user accepts on first launch | Analytics |
 | App info and performance → Crash logs, Diagnostics | Yes | No | No | Analytics (app stability) |
 | Device or other IDs (random analytics and purchase IDs) | Yes | No | No | Analytics, app functionality |
 
@@ -113,8 +113,10 @@ phone does not count):
 
 ## Decisions still open
 
-- Analytics is on by default with an off switch. For users in the EU, UK
-  and Switzerland you may prefer to ask first (off until they agree).
+- Analytics: asked once on first launch (Accept / Deny), off until
+  accepted. There is no switch to change the answer later; GDPR expects
+  withdrawing consent to be as easy as giving it, so consider a way to
+  change it before launching in the EU and UK.
 - iOS launch: the code is ready for it (Face ID, camera and photo strings
   in `Info.plist`), but App Store products, an Apple RevenueCat key and an
   App Store review are still needed.

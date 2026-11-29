@@ -101,7 +101,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Get Pro'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Expense Tracker Pro'), findsOneWidget);
+    expect(find.text('Tilly Pro'), findsOneWidget);
     expect(find.text('Save 17%'), findsOneWidget);
     expect(find.text(r'$4.17 a month'), findsOneWidget);
     expect(find.text(r'$4.99'), findsOneWidget);

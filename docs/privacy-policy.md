@@ -5,9 +5,9 @@
 > point `Brand.privacyUrl` (`lib/core/config/brand.dart`) and the Play
 > Console listing at the published page.
 
-**[App name]** · Last updated: [date]
+**Tilly** by DevNest Lab LLC · Last updated: [date]
 
-[App name] is a personal finance app. It works without an account, and on
+Tilly is a personal finance app. It works without an account, and on
 the free plan your financial data never leaves your phone.
 
 ## What stays on your phone
@@ -25,7 +25,7 @@ Backups and CSV exports are files you create and send wherever you choose
 | Data | When | Why | Shared with |
 |---|---|---|---|
 | Crash reports: error, app version, device model and OS version | When the app crashes or hits an error | To fix bugs | Sentry (processor) |
-| Anonymous usage: which screens and features are used, with a random ID. Never amounts, names, notes or emails | Unless you turn off Profile → Share anonymous usage | To improve the app | PostHog (processor) |
+| Anonymous usage: which screens and features are used, with a random ID. Never amounts, names, notes or emails | Only if you tap Accept when the app first opens | To improve the app | PostHog (processor) |
 | Purchase status: whether you have Pro and when it renews | When you buy or restore Pro | To give you Pro | Google Play, RevenueCat (processor) |
 | Email address | Only if you turn on cloud sync (Pro) | To sign you in with a one-time code | Supabase (processor), our email provider |
 | Your financial data and receipt photos | Only if you turn on cloud sync (Pro) | To keep your devices in sync and backed up | Supabase and Cloudflare R2 (processors) |
@@ -53,13 +53,13 @@ account.
 - Crash reports are kept for [90] days and anonymous usage data for [12]
   months.
 
-You can also ask us to delete or export your data at [support email].
+You can also ask us to delete or export your data at support@devnestlab.com.
 
 ## Your rights
 
 Depending on where you live (for example under the GDPR or CCPA), you can
 ask to access, correct, export or delete your personal data, and object
-to its processing. Contact [support email]. You can also complain to your
+to its processing. Contact support@devnestlab.com. You can also complain to your
 local data protection authority.
 
 ## Children
@@ -74,4 +74,4 @@ changes, tell you in the app.
 
 ## Contact
 
-[Company or developer name], [address]. Email: [support email].
+DevNest Lab LLC, [address]. Email: support@devnestlab.com.

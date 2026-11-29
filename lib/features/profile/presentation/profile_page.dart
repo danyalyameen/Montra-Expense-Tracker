@@ -10,7 +10,6 @@ import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
-import 'package:expense_tracker/core/observability/analytics_consent_cubit.dart';
 import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/security/app_lock_cubit.dart';
@@ -216,19 +215,6 @@ class ProfilePage extends StatelessWidget {
                 trailing: Switch.adaptive(
                   value: lock.enabled,
                   onChanged: (value) => _setAppLock(context, enabled: value),
-                ),
-              ),
-            ),
-            BlocBuilder<AnalyticsConsentCubit, bool>(
-              builder: (context, on) => GroupedRow(
-                icon: AppIcons.trend,
-                title: 'Share anonymous usage',
-                subtitle:
-                    'Which screens are used, never amounts, names or notes',
-                trailing: Switch.adaptive(
-                  value: on,
-                  onChanged: (value) =>
-                      context.read<AnalyticsConsentCubit>().set(enabled: value),
                 ),
               ),
             ),

@@ -52,7 +52,7 @@ Future<void> configureDependencies(AppConfig config) async {
   if (config.posthogApiKey.isNotEmpty) {
     analytics = await PostHogAnalytics.init(
       config,
-      enabled: settings.read(SettingsKeys.analytics) != 'false',
+      enabled: settings.read(SettingsKeys.analytics) == 'true',
     );
   }
 

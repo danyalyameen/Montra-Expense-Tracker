@@ -108,10 +108,7 @@ void main() {
     });
 
     test('names the file by date', () {
-      expect(
-        BackupCodec.fileName(created),
-        'expense-tracker-backup-2026-11-29.json',
-      );
+      expect(BackupCodec.fileName(created), 'tilly-backup-2026-11-29.json');
     });
 
     void rejects(String text, String message) => expect(
@@ -191,7 +188,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(shared.single.mimeType, 'application/json');
-      expect(shared.single.fileName, startsWith('expense-tracker-backup-'));
+      expect(shared.single.fileName, startsWith('tilly-backup-'));
       expect(BackupCodec.decode(shared.single.content).snapshot, everything());
     });
 

@@ -54,7 +54,7 @@ A first run, 4 Android phones that cover the riskiest layouts (small phone,
 200% text, Hindi, dark mode) and 2 iPhones:
 
 ```bash
-gh workflow run agent-testers.yml -f source_repo=danyalyameen/Montra-Expense-Tracker -f ref=claude/pensive-hawking-v4mvdy -f app_dir=. -f app_id=com.example.expense_tracker -f framework=flutter -f brief=briefs/expense-tracker.md -f android_personas=anna,grace,ravi,malik -f ios_personas=clara,sven
+gh workflow run agent-testers.yml -f source_repo=danyalyameen/Montra-Expense-Tracker -f ref=claude/pensive-hawking-v4mvdy -f app_dir=. -f app_id=com.devnestlab.tilly -f framework=flutter -f brief=briefs/expense-tracker.md -f android_personas=anna,grace,ravi,malik -f ios_personas=clara,sven
 ```
 
 Then download and decrypt the reports:
@@ -70,5 +70,4 @@ Good next runs: `lucia` (tablet), `layla` and `amira` (Arabic, right to
 left), `mehmet` (Turkish text, emoji, very long input), `noah` (largest iOS
 text), `kenji` (flaky network, leaving the app mid-task).
 
-Once the app id changes from `com.example.expense_tracker` to the real one,
-update `app_id`.
+The app id is `com.devnestlab.tilly`.

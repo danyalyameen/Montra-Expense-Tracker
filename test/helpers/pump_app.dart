@@ -94,6 +94,10 @@ extension PumpApp on WidgetTester {
     Subscriptions? subscriptions,
     CloudServices cloud = const CloudServices.none(),
 
+    /// Shows the first-launch analytics question; otherwise it counts as
+    /// already answered (Deny) so it does not cover the screen under test.
+    bool askAnalytics = false,
+
     /// Pages with endless animations (skeleton shimmer) never settle; pass
     /// `false` and pump frames manually instead.
     bool settle = true,
@@ -103,12 +107,16 @@ extension PumpApp on WidgetTester {
       ..physicalSize = size;
     addTearDown(view.reset);
     final repository = InMemoryLedgerRepository(seed: ledger);
+    final store = settings ?? InMemorySettingsStore();
+    if (!askAnalytics && store.read(SettingsKeys.analytics) == null) {
+      await store.write(SettingsKeys.analytics, 'false');
+    }
     await pumpWidget(
       App(
         config: config,
         regionDetector: FakeRegionDetector(country),
         ledgerRepository: repository,
-        settings: settings ?? InMemorySettingsStore(),
+        settings: store,
         initialLocation: initialLocation,
         fileSharer: fileSharer,
         reminderScheduler: reminderScheduler ?? FakeReminderScheduler(),

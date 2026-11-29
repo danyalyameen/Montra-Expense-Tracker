@@ -19,7 +19,7 @@ if (hasReleaseKeystore) {
 android {
     // TODO(brand): set the final application ID before the first Play upload.
     // It can never change once the app is published.
-    namespace = "com.example.expense_tracker"
+    namespace = "com.devnestlab.tilly"
     // flutter_local_notifications and androidx.core 1.19 compile against
     // API 37. Only the compile SDK moves; targetSdk stays Flutter's default.
     compileSdk = maxOf(flutter.compileSdkVersion, 37)
@@ -33,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.expense_tracker"
+        applicationId = "com.devnestlab.tilly"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

@@ -41,29 +41,58 @@ void main() {
     }
   });
 
-  testWidgets('usage sharing can be turned off and is remembered', (
-    tester,
-  ) async {
-    final analytics = RecordingAnalytics();
-    final settings = InMemorySettingsStore();
-    await tester.pumpApp(
-      size: const Size(390, 2000),
-      analytics: analytics,
-      settings: settings,
-      initialLocation: AppRoutes.profile,
-    );
-    final toggle = find.descendant(
-      of: find
-          .ancestor(
-            of: find.text('Share anonymous usage'),
-            matching: find.byType(Row),
-          )
-          .first,
-      matching: find.byType(Switch),
-    );
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(analytics.enabled, isFalse);
-    expect(settings.read(SettingsKeys.analytics), 'false');
+  group('first-launch analytics question', () {
+    testWidgets('stays until answered, then Accept turns analytics on', (
+      tester,
+    ) async {
+      final analytics = RecordingAnalytics()..enabled = false;
+      final settings = InMemorySettingsStore();
+      await tester.pumpApp(
+        analytics: analytics,
+        settings: settings,
+        askAnalytics: true,
+      );
+      expect(find.text('Help us make Tilly better'), findsOneWidget);
+
+      // Tapping outside does not close it.
+      await tester.tapAt(const Offset(200, 120));
+      await tester.pumpAndSettle();
+      expect(find.text('Help us make Tilly better'), findsOneWidget);
+      expect(settings.read(SettingsKeys.analytics), isNull);
+
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      expect(find.text('Help us make Tilly better'), findsNothing);
+      expect(analytics.enabled, isTrue);
+      expect(settings.read(SettingsKeys.analytics), 'true');
+      expect(analytics.names, contains(AnalyticsEvent.appOpened));
+    });
+
+    testWidgets('Deny keeps analytics off and is not asked again', (
+      tester,
+    ) async {
+      final analytics = RecordingAnalytics();
+      final settings = InMemorySettingsStore();
+      await tester.pumpApp(
+        analytics: analytics,
+        settings: settings,
+        askAnalytics: true,
+      );
+      await tester.tap(find.text('Deny'));
+      await tester.pumpAndSettle();
+      expect(analytics.enabled, isFalse);
+      expect(settings.read(SettingsKeys.analytics), 'false');
+
+      await tester.pumpApp(analytics: analytics, settings: settings);
+      expect(find.text('Help us make Tilly better'), findsNothing);
+    });
+
+    testWidgets('Profile has no analytics switch', (tester) async {
+      await tester.pumpApp(
+        size: const Size(390, 2000),
+        initialLocation: AppRoutes.profile,
+      );
+      expect(find.text('Share anonymous usage'), findsNothing);
+    });
   });
 }

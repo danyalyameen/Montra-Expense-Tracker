@@ -1,4 +1,4 @@
-package com.example.expense_tracker
+package com.devnestlab.tilly
 
 import android.content.Context
 import android.telephony.TelephonyManager

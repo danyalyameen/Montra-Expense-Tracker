@@ -32,10 +32,13 @@ final class Backup {
 /// category, transaction, budget, recurring payment, goal and debt, plus
 /// the app's preferences. Amounts stay exact (integer minor units).
 abstract final class BackupCodec {
-  static const String marker = 'expense-tracker-backup';
+  static const String marker = 'tilly-backup';
+
+  /// Backups made before the app was named Tilly.
+  static const String _legacyMarker = 'expense-tracker-backup';
   static const int version = 1;
 
-  /// "expense-tracker-backup-2026-11-29.json"
+  /// "tilly-backup-2026-11-29.json"
   static String fileName(DateTime now) =>
       '$marker-${DateFormat('yyyy-MM-dd').format(now)}.json';
 
@@ -69,7 +72,8 @@ abstract final class BackupCodec {
     } on FormatException {
       throw const BackupFormatException('This file is not a backup.');
     }
-    if (root is! Map<String, Object?> || root['app'] != marker) {
+    if (root is! Map<String, Object?> ||
+        (root['app'] != marker && root['app'] != _legacyMarker)) {
       throw const BackupFormatException('This file is not a backup.');
     }
     final fileVersion = root['version'];

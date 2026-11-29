@@ -131,7 +131,10 @@ Future<GlobalKey> _pumpApp(
       child: App(
         config: const AppConfig.local(),
         regionDetector: _FixedRegion(country),
-        settings: InMemorySettingsStore(settings),
+        settings: InMemorySettingsStore({
+          SettingsKeys.analytics: 'false',
+          ...?settings,
+        }),
         reminderScheduler: _NoReminders(),
         ledgerRepository: InMemoryLedgerRepository(
           seed: demoData ? demoLedger(DateTime.now()) : null,
@@ -378,6 +381,15 @@ void main() {
     await tester.tap(find.text('Send code'));
     await tester.pumpAndSettle();
     await _capture(tester, key, '23_sign_in_code');
+  });
+
+  _screenshot('analytics question', (tester) async {
+    final key = await _pumpApp(
+      tester,
+      size: phone,
+      settings: const {SettingsKeys.analytics: ''},
+    );
+    await _capture(tester, key, '24_analytics_question');
   });
 
   _screenshot('dark and empty', (tester) async {

@@ -77,7 +77,7 @@ void main() {
         settings: InMemorySettingsStore({SettingsKeys.appLock: 'true'}),
         deviceAuth: const FakeDeviceAuth(passes: false),
       );
-      expect(find.text('Expense Tracker is locked'), findsOneWidget);
+      expect(find.text('Tilly is locked'), findsOneWidget);
       // The dashboard is there but hidden from screen readers and taps.
       expect(find.bySemanticsLabel('Add transaction'), findsNothing);
     });
@@ -88,7 +88,7 @@ void main() {
       await tester.pumpApp(
         settings: InMemorySettingsStore({SettingsKeys.appLock: 'true'}),
       );
-      expect(find.text('Expense Tracker is locked'), findsNothing);
+      expect(find.text('Tilly is locked'), findsNothing);
       expect(find.text('Dashboard'), findsOneWidget);
     });
 

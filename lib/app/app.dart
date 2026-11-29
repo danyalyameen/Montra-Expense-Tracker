@@ -8,6 +8,7 @@ import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/analytics_consent_cubit.dart';
+import 'package:expense_tracker/core/observability/analytics_consent_gate.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/security/app_lock_cubit.dart';
 import 'package:expense_tracker/core/security/app_lock_gate.dart';
@@ -211,7 +212,12 @@ class _AppState extends State<App> {
                 // usable.
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 2,
-                  child: AppLockGate(child: child ?? const SizedBox.shrink()),
+                  // Locked first, then the one-time analytics question.
+                  child: AppLockGate(
+                    child: AnalyticsConsentGate(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -1,12 +1,13 @@
-# Expense Tracker (working title)
+# Tilly
+
+By DevNest Lab LLC. Package `com.devnestlab.tilly`.
 
 A local-first personal finance app built with Flutter. The free plan keeps
 everything on the device with no account needed. The Pro plan ($4.99/month or
 $49.99/year) adds secure cloud sync.
 
-> The final product name is not chosen yet. Brand strings live in
-> `lib/core/config/brand.dart`, `android/app/src/main/res/values/strings.xml`
-> and `ios/Runner/Info.plist`.
+> Brand strings live in `lib/core/config/brand.dart`,
+> `android/app/src/main/res/values/strings.xml` and `ios/Runner/Info.plist`.
 
 ## Features
 
