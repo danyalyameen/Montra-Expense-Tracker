@@ -88,3 +88,15 @@ do $$ begin
   end;
 end $$;
 reset role;
+
+-- Records are capped in size.
+do $$
+begin
+  begin
+    insert into public.sync_records (user_id, kind, id, data, updated_at)
+    values ('aaaaaaaa-0000-4000-8000-000000000001', 'transaction', 'huge',
+            jsonb_build_object('note', repeat('x', 70000)), now());
+    raise exception 'a 70 KB record must be refused';
+  exception when check_violation then null;
+  end;
+end $$;

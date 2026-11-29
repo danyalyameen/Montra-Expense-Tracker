@@ -15,6 +15,7 @@ const secret = Deno.env.get("REVENUECAT_WEBHOOK_SECRET") ?? "";
 Deno.serve((req) =>
   handleWebhook(req, {
     expectedAuthorization: secret ? `Bearer ${secret}` : "",
+    allowSandbox: Deno.env.get("ALLOW_SANDBOX_PURCHASES") === "true",
     apply: async (u, payload) => {
       const { data, error } = await db.rpc("apply_revenuecat_event", {
         p_event_id: u.eventId,

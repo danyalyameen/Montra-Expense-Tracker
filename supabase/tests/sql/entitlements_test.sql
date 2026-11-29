@@ -80,3 +80,17 @@ begin
   end;
 end $$;
 reset role;
+
+-- Signed-in users cannot look up another account's Pro status.
+set role authenticated;
+set request.jwt.claim.sub = 'bbbbbbbb-0000-4000-8000-000000000002';
+do $$
+begin
+  begin
+    perform public.is_pro('aaaaaaaa-0000-4000-8000-000000000001');
+    raise exception 'users must not query other accounts';
+  exception when insufficient_privilege then null;
+  end;
+  assert not public.caller_is_pro(), 'B asks only about B';
+end $$;
+reset role;

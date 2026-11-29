@@ -9,7 +9,10 @@ export interface SubscriberEntitlement {
 export interface SubscriberResponse {
   subscriber?: {
     entitlements?: Record<string, SubscriberEntitlement | undefined>;
-    subscriptions?: Record<string, { store?: string } | undefined>;
+    subscriptions?: Record<
+      string,
+      { store?: string; is_sandbox?: boolean } | undefined
+    >;
   };
 }
 
@@ -22,12 +25,25 @@ export interface ProStatus {
 
 const LIFETIME = "9999-12-31T00:00:00.000Z";
 
+const NONE: ProStatus = { proUntil: null, productId: null, store: null };
+
+/**
+ * [allowSandbox]: test purchases (Google Play license testers, RevenueCat's
+ * Test Store) cost nothing, so they must never unlock Pro on the live
+ * server. Allow them only while testing (ALLOW_SANDBOX_PURCHASES=true).
+ */
 export function proStatus(
   body: SubscriberResponse,
   entitlement = "pro",
+  allowSandbox = false,
 ): ProStatus {
   const e = body.subscriber?.entitlements?.[entitlement];
-  if (!e) return { proUntil: null, productId: null, store: null };
+  if (!e) return NONE;
+  const sub = e.product_identifier
+    ? body.subscriber?.subscriptions?.[e.product_identifier]
+    : undefined;
+  // Unknown provenance counts as a test purchase: fail closed.
+  if (!allowSandbox && (sub == null || sub.is_sandbox !== false)) return NONE;
   // A billing problem keeps Pro through the store's grace period.
   const ends = [e.expires_date, e.grace_period_expires_date]
     .filter((d): d is string => typeof d === "string")

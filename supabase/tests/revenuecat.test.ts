@@ -21,6 +21,7 @@ const event = (over: Record<string, unknown> = {}) => ({
     expiration_at_ms: 1_798_600_000_000,
     product_id: "pro_yearly",
     store: "PLAY_STORE",
+    environment: "PRODUCTION",
     ...over,
   },
 });
@@ -100,4 +101,20 @@ test("secrets compare exactly", () => {
   assert.ok(sameSecret("abc", "abc"));
   assert.ok(!sameSecret("abc", "abd"));
   assert.ok(!sameSecret("abc", "abcd"));
+});
+
+test("test purchases never grant Pro unless testing is allowed", async () => {
+  for (const environment of ["SANDBOX", undefined]) {
+    const { applied, deps: d } = deps();
+    const res = await handleWebhook(request(event({ environment })), d);
+    assert.equal(res.status, 200, "answered so RevenueCat stops retrying");
+    assert.deepEqual(await res.json(), { ok: true, ignored: "sandbox" });
+    assert.equal(applied.length, 0);
+  }
+  const { applied, deps: d } = deps();
+  await handleWebhook(request(event({ environment: "SANDBOX" })), {
+    ...d,
+    allowSandbox: true,
+  });
+  assert.equal(applied.length, 1);
 });

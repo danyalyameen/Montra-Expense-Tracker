@@ -128,6 +128,12 @@ supabase functions deploy revenuecat-webhook --no-verify-jwt
 supabase functions deploy refresh-entitlement receipt-url delete-account
 ```
 
+**Test purchases.** Google Play license testers and RevenueCat's Test Store
+buy for free, so by default the server ignores them: they never unlock
+cloud sync. While you test the Pro flow end to end, set
+`ALLOW_SANDBOX_PURCHASES=true` in the Edge Function secrets, and **delete it
+before launch** (or use a separate Supabase project for testing).
+
 `revenuecat-webhook` checks the Authorization header itself (RevenueCat
 does not send a Supabase token). The other three require a signed-in user.
 

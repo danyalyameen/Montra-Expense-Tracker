@@ -11,6 +11,10 @@ on:
 
 # A run takes 20+ minutes on the software GPU, so a new push waits for the
 # running one instead of cancelling it (only the latest waiting run is kept).
+# Read-only token: these jobs only build and test.
+permissions:
+  contents: read
+
 concurrency:
   group: emulator-${{ github.ref }}
   cancel-in-progress: false

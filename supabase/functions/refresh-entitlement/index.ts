@@ -18,7 +18,11 @@ Deno.serve(async (req) => {
     },
   );
   if (!res.ok) return json(502, { error: "store unavailable" });
-  const status = proStatus(await res.json());
+  const status = proStatus(
+    await res.json(),
+    "pro",
+    Deno.env.get("ALLOW_SANDBOX_PURCHASES") === "true",
+  );
 
   const { error } = await admin().from("entitlements").upsert({
     user_id: user.id,

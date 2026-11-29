@@ -13,6 +13,8 @@ export interface RevenueCatEvent {
   expiration_at_ms?: number | null;
   product_id?: string;
   store?: string;
+  /** "PRODUCTION" or "SANDBOX" (test purchases). */
+  environment?: string;
 }
 
 export interface EventUpdate {
@@ -69,6 +71,8 @@ export interface WebhookDeps {
   expectedAuthorization: string;
   /** Applies the update; false when the event was already seen. */
   apply: (update: EventUpdate, payload: unknown) => Promise<boolean>;
+  /** Whether test purchases may change Pro (only while testing). */
+  allowSandbox?: boolean;
 }
 
 const json = (status: number, body: unknown) =>
@@ -106,6 +110,11 @@ export async function handleWebhook(
   }
   // Test events from the dashboard only check the endpoint.
   if (e.type === "TEST") return json(200, { ok: true, test: true });
+  // Test purchases are free: they never grant Pro on the live server.
+  // Anything not marked PRODUCTION is treated as a test.
+  if (e.environment !== "PRODUCTION" && !deps.allowSandbox) {
+    return json(200, { ok: true, ignored: "sandbox" });
+  }
 
   const applied = await deps.apply(toUpdate(e), payload);
   // 200 either way: RevenueCat retries anything else.
