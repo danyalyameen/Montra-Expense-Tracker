@@ -13,6 +13,7 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/transaction_widgets.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_gate.dart';
 import 'package:expense_tracker/features/reports/domain/report_data.dart';
 import 'package:expense_tracker/features/reports/presentation/report_charts.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
@@ -64,7 +65,19 @@ class _ReportPageState extends State<ReportPage> {
         MonthSwitcher(
           month: _month,
           now: now,
-          onChanged: (m) => setState(() => _month = monthOf(m)),
+          onChanged: (m) async {
+            // Free: this month's report. Pro: any month.
+            final current = monthOf(now);
+            if (!await ensurePro(
+                  context,
+                  withinFree: monthOf(m) == current,
+                  source: 'reports',
+                ) ||
+                !mounted) {
+              return;
+            }
+            setState(() => _month = monthOf(m));
+          },
         ),
         const SizedBox(height: AppSpacing.lg),
         _Summary(report: report),

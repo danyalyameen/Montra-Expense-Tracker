@@ -16,6 +16,7 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/transaction_widgets.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_gate.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -34,7 +35,22 @@ class BudgetSection extends StatefulWidget {
 class _BudgetSectionState extends State<BudgetSection> {
   late DateTime _month = monthOf(widget.now ?? DateTime.now());
 
-  void _create() => unawaited(context.push(AppRoutes.createBudget(_month)));
+  Future<void> _create() async {
+    final count = context
+        .read<LedgerCubit>()
+        .state
+        .budgetsForMonth(_month)
+        .length;
+    if (!await ensurePro(
+          context,
+          withinFree: count < FreeLimits.budgetsPerMonth,
+          source: 'budgets',
+        ) ||
+        !mounted) {
+      return;
+    }
+    unawaited(context.push(AppRoutes.createBudget(_month)));
+  }
 
   @override
   Widget build(BuildContext context) {

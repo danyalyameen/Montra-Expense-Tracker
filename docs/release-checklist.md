@@ -119,6 +119,19 @@ phone does not count):
       first sync.
 - [ ] RevenueCat dashboard for trials, conversions and refunds.
 
+## Free and Pro
+
+| | Free | Pro ($4.99/month, $49.99/year, no trial) |
+|---|---|---|
+| Transactions, wallets, categories, recurring, reminders, daily review, CSV, app lock | Unlimited | Unlimited |
+| Automatic tracking | 1 bank app | Every bank app |
+| Budgets | 2 a month | Unlimited |
+| Goals, debts | 1 each | Unlimited |
+| Reports | This month | Any month |
+| Cloud sync, receipts in the cloud | No | Yes |
+
+Limits live in `FreeLimits` (`lib/features/pro/presentation/pro_gate.dart`).
+
 ## Decisions still open
 
 - Analytics: asked once on first launch (Accept / Deny), off until

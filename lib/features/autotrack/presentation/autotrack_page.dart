@@ -15,6 +15,7 @@ import 'package:expense_tracker/features/autotrack/domain/autotrack.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/pickers.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_gate.dart';
 import 'package:expense_tracker/features/profile/presentation/wallets_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -66,6 +67,14 @@ class _AutoTrackPageState extends State<AutoTrackPage>
   Future<void> _linkApp() async {
     final cubit = context.read<AutoTrackCubit>();
     final ledgerCubit = context.read<LedgerCubit>();
+    if (!await ensurePro(
+          context,
+          withinFree: cubit.state.links.length < FreeLimits.autoTrackApps,
+          source: 'autotrack',
+        ) ||
+        !mounted) {
+      return;
+    }
     final app = await showGlassSheet<InstalledApp>(
       context,
       title: 'Choose your bank app',

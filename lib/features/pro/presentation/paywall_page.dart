@@ -185,7 +185,7 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Your money, safely in sync on all your devices.',
+          'Track every bank automatically and plan without limits.',
           textAlign: TextAlign.center,
           style: styles.subheadline,
         ),
@@ -199,24 +199,29 @@ class _Benefits extends StatelessWidget {
 
   static const _items = [
     (
-      AppIcons.recurring,
-      'Sync across devices',
-      'Phone, tablet or a new phone: always the same, instantly.',
+      AppIcons.sync,
+      'Every bank, tracked for you',
+      'Link all your bank and card apps; payments record themselves.',
     ),
     (
-      AppIcons.backup,
-      'Never lose your data',
-      'Securely backed up in the cloud, encrypted on the way.',
+      AppIcons.budgets,
+      'Unlimited budgets, goals and debts',
+      'Plan every category and every goal, not just a few.',
+    ),
+    (
+      AppIcons.report,
+      'Reports for any month',
+      'Look back at past months and compare how you are doing.',
+    ),
+    (
+      AppIcons.cloud,
+      'Sync and backup',
+      'Phone, tablet or a new phone: always the same, safely backed up.',
     ),
     (
       AppIcons.attachment,
       'Receipts in the cloud',
       'Receipt photos follow you to every device.',
-    ),
-    (
-      AppIcons.pro,
-      'No ads, ever',
-      'Everything free today stays free. Pro adds the cloud.',
     ),
   ];
 

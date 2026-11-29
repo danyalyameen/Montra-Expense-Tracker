@@ -19,6 +19,7 @@ import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_ui.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_gate.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -250,11 +251,22 @@ class _DebtRow extends StatelessWidget {
   }
 }
 
-Future<void> showDebtForm(BuildContext context) => showGlassSheet<void>(
-  context,
-  title: 'New debt',
-  builder: (_) => const _DebtForm(),
-);
+Future<void> showDebtForm(BuildContext context) async {
+  final count = context.read<LedgerCubit>().state.debts.length;
+  if (!await ensurePro(
+        context,
+        withinFree: count < FreeLimits.debts,
+        source: 'debts',
+      ) ||
+      !context.mounted) {
+    return;
+  }
+  await showGlassSheet<void>(
+    context,
+    title: 'New debt',
+    builder: (_) => const _DebtForm(),
+  );
+}
 
 class _DebtForm extends StatefulWidget {
   const _DebtForm();

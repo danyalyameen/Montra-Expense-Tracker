@@ -22,6 +22,7 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_ui.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_gate.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -262,11 +263,22 @@ class GoalCard extends StatelessWidget {
   }
 }
 
-Future<void> showGoalForm(BuildContext context) => showGlassSheet<void>(
-  context,
-  title: 'New goal',
-  builder: (_) => const _GoalForm(),
-);
+Future<void> showGoalForm(BuildContext context) async {
+  final count = context.read<LedgerCubit>().state.goals.length;
+  if (!await ensurePro(
+        context,
+        withinFree: count < FreeLimits.goals,
+        source: 'goals',
+      ) ||
+      !context.mounted) {
+    return;
+  }
+  await showGlassSheet<void>(
+    context,
+    title: 'New goal',
+    builder: (_) => const _GoalForm(),
+  );
+}
 
 class _GoalForm extends StatefulWidget {
   const _GoalForm();
