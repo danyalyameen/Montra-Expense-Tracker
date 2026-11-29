@@ -10,8 +10,15 @@ Deno.serve(async (req) => {
   const user = await caller(req);
   if (!user) return json(401, { error: "sign in first" });
 
-  await deleteReceipts(user.id);
+  try {
+    await deleteReceipts(user.id);
+  } catch {
+    // Keep the account so the user can retry; never report a partial erase.
+    return json(500, { error: "could not delete photos, try again" });
+  }
   const { error } = await admin().auth.admin.deleteUser(user.id);
   if (error) return json(500, { error: "could not delete" });
+  // A link handed out just before may still upload once; sweep again.
+  await deleteReceipts(user.id).catch(() => {});
   return json(200, { deleted: true });
 });

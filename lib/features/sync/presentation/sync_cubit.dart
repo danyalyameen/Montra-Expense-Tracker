@@ -21,6 +21,7 @@ final class SyncState extends Equatable {
     this.phase = SyncPhase.idle,
     this.lastSynced,
     this.message,
+    this.otherAccountData = false,
   });
 
   /// Whether this build has a cloud at all.
@@ -31,7 +32,11 @@ final class SyncState extends Equatable {
   final DateTime? lastSynced;
   final String? message;
 
-  bool get canSync => available && user != null && isPro;
+  /// This phone holds another account's data: nothing syncs until the
+  /// user chooses to start fresh or to add it to this account.
+  final bool otherAccountData;
+
+  bool get canSync => available && user != null && isPro && !otherAccountData;
 
   SyncState copyWith({
     CloudUser? Function()? user,
@@ -39,6 +44,7 @@ final class SyncState extends Equatable {
     SyncPhase? phase,
     DateTime? lastSynced,
     String? Function()? message,
+    bool? otherAccountData,
   }) => SyncState(
     available: available,
     user: user != null ? user() : this.user,
@@ -46,6 +52,7 @@ final class SyncState extends Equatable {
     phase: phase ?? this.phase,
     lastSynced: lastSynced ?? this.lastSynced,
     message: message != null ? message() : this.message,
+    otherAccountData: otherAccountData ?? this.otherAccountData,
   );
 
   @override
@@ -56,6 +63,7 @@ final class SyncState extends Equatable {
     phase,
     lastSynced,
     message,
+    otherAccountData,
   ];
 }
 
@@ -127,6 +135,12 @@ class SyncCubit extends Cubit<SyncState> {
   }
 
   Future<void> _signedIn(CloudUser user) async {
+    // Data synced by a different account stays out of this one unless the
+    // user says otherwise.
+    final owner = _settings.read(SettingsKeys.syncOwner);
+    if (owner != null && owner != user.id) {
+      emit(state.copyWith(otherAccountData: true));
+    }
     try {
       // Pro follows the account, so other phones signed in to it get it.
       await _store.logIn(user.id);
@@ -161,6 +175,8 @@ class SyncCubit extends Cubit<SyncState> {
         addError(error, stackTrace); // photos retry next time
       }
       final now = _clock();
+      final owner = state.user?.id;
+      if (owner != null) await _settings.write(SettingsKeys.syncOwner, owner);
       unawaited(_settings.write(SettingsKeys.syncLast, now.toIso8601String()));
       unawaited(_analytics.track(AnalyticsEvent.syncCompleted));
       if (!isClosed) {
@@ -212,23 +228,55 @@ class SyncCubit extends Cubit<SyncState> {
     unawaited(_analytics.track(AnalyticsEvent.signInCompleted));
   }
 
-  /// Signs out; the data stays on this phone. Signing in again (to any
-  /// account) uploads it again rather than assuming the cloud has it.
+  /// Another account's data is on this phone: start this account from
+  /// its own cloud data (this phone's records are removed).
+  Future<void> startFresh() async {
+    await _engine?.eraseLocal();
+    await _forgetReceipts();
+    await _adopt();
+  }
+
+  /// Another account's data is on this phone: add it to this account.
+  Future<void> keepAndAdd() => _adopt();
+
+  Future<void> _adopt() async {
+    final user = state.user;
+    if (user == null) return;
+    await _settings.write(SettingsKeys.syncOwner, user.id);
+    if (!isClosed) emit(state.copyWith(otherAccountData: false));
+    await sync();
+  }
+
+  Future<void> _forgetReceipts() async {
+    await _settings.write(SettingsKeys.receiptsUploaded, null);
+    await _settings.write(SettingsKeys.receiptsToFetch, null);
+  }
+
+  /// Signs out; the data stays on this phone. A different account signing
+  /// in next is asked before this data goes anywhere near it.
   Future<void> signOut() async {
-    await _auth.signOut();
     try {
-      await _store.logOut();
-    } on Object catch (error, stackTrace) {
-      addError(error, stackTrace);
+      await _auth.signOut();
+    } finally {
+      // Local cleanup runs even if the server could not be told.
+      try {
+        await _store.logOut();
+      } on Object catch (error, stackTrace) {
+        addError(error, stackTrace);
+      }
+      await _settings.write(SettingsKeys.syncCursor, null);
+      await _forgetReceipts();
+      if (!isClosed) {
+        emit(state.copyWith(user: () => null, otherAccountData: false));
+      }
     }
-    await _settings.write(SettingsKeys.syncCursor, null);
-    if (!isClosed) emit(state.copyWith(user: () => null));
   }
 
   /// Deletes the account and its cloud data; this phone keeps its data.
   Future<void> deleteAccount() async {
     await _auth.deleteAccount();
     await _settings.write(SettingsKeys.syncCursor, null);
+    await _forgetReceipts();
     unawaited(_analytics.track(AnalyticsEvent.accountDeleted));
     if (!isClosed) emit(state.copyWith(user: () => null));
   }

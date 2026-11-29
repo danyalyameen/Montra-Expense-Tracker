@@ -99,8 +99,15 @@ class FakeCloudAuth implements CloudAuth {
   @override
   Stream<CloudUser?> get changes => _changes.stream;
 
-  void _signedIn(String email) =>
-      _changes.add(user = CloudUser(id: 'user-1', email: email));
+  final Map<String, String> _ids = {};
+
+  /// Each email is its own account: user-1, user-2, ...
+  void _signedIn(String email) => _changes.add(
+    user = CloudUser(
+      id: _ids.putIfAbsent(email, () => 'user-${_ids.length + 1}'),
+      email: email,
+    ),
+  );
 
   void _checkCode(String code) {
     if (code != this.code) {

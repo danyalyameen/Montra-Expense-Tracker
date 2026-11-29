@@ -33,12 +33,13 @@ const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function toUpdate(e: RevenueCatEvent): EventUpdate {
-  // A transfer moves the purchase away from the old accounts: they lose
-  // Pro now; the new account gets it from its own events or a refresh.
+  // The accounts whose Pro this event may change. Each is re-read from
+  // RevenueCat, so the event's own fields are never trusted. Aliases are
+  // left out: a purchase is never spread across merged identities.
   const ids =
     e.type === "TRANSFER"
-      ? (e.transferred_from ?? [])
-      : [e.app_user_id, e.original_app_user_id ?? "", ...(e.aliases ?? [])];
+      ? [...(e.transferred_from ?? []), ...(e.transferred_to ?? [])]
+      : [e.app_user_id];
   const eventAt = new Date(e.event_timestamp_ms).toISOString();
   return {
     eventId: e.id,

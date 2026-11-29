@@ -55,14 +55,14 @@ test("only signed-in users, once each", () => {
   assert.equal(u.expiresAt, new Date(1_798_600_000_000).toISOString());
 });
 
-test("a transfer ends Pro for the accounts it leaves", () => {
+test("a transfer re-checks both the accounts it leaves and joins", () => {
   const other = "11111111-2222-4333-8444-555555555555";
   const u = toUpdate(
     event({ type: "TRANSFER", transferred_from: [other], transferred_to: [user] })
       .event,
   );
   assert.equal(u.type, "EXPIRATION");
-  assert.deepEqual(u.userIds, [other]);
+  assert.deepEqual(u.userIds, [other, user]);
 });
 
 test("rejects wrong secrets and methods", async () => {
@@ -117,4 +117,10 @@ test("test purchases never grant Pro unless testing is allowed", async () => {
     allowSandbox: true,
   });
   assert.equal(applied.length, 1);
+});
+
+test("aliases never receive another account's purchase", () => {
+  const other = "11111111-2222-4333-8444-555555555555";
+  const u = toUpdate(event({ aliases: [user, other] }).event);
+  assert.deepEqual(u.userIds, [user]);
 });

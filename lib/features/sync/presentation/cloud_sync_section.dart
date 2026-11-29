@@ -68,6 +68,36 @@ class CloudSyncSection extends StatelessWidget {
           onTap: () => showSignInSheet(context),
         ),
       ];
+    } else if (sync.otherAccountData) {
+      rows = [
+        GroupedRow(
+          icon: AppIcons.cloudOff,
+          title: 'This phone has another account\'s data',
+          subtitle:
+              'Nothing syncs to ${user.email ?? 'this account'} until you '
+              'choose.',
+        ),
+        GroupedRow(
+          icon: AppIcons.restore,
+          title: 'Start fresh',
+          subtitle: 'Remove this phone\'s data and use this account\'s',
+          showChevron: true,
+          onTap: () => _confirmStartFresh(context),
+        ),
+        GroupedRow(
+          icon: AppIcons.cloud,
+          title: 'Add this phone\'s data',
+          subtitle: 'Copy everything here into this account',
+          showChevron: true,
+          onTap: () => _confirmKeep(context),
+        ),
+        GroupedRow(
+          icon: AppIcons.signOut,
+          title: 'Sign out',
+          subtitle: 'Your data stays on this phone',
+          onTap: () => _confirmSignOut(context),
+        ),
+      ];
     } else {
       final syncing = sync.phase == SyncPhase.syncing;
       rows = [
@@ -124,6 +154,33 @@ class CloudSyncSection extends StatelessWidget {
       action: 'Sign out',
     );
     if (ok) await cubit.signOut();
+  }
+
+  Future<void> _confirmStartFresh(BuildContext context) async {
+    final cubit = context.read<SyncCubit>();
+    final ok = await _confirm(
+      context,
+      title: 'Remove this phone\'s data?',
+      message:
+          'The data now on this phone is removed, then this account\'s data '
+          'is downloaded. Make a backup first if you want to keep it.',
+      action: 'Start fresh',
+      destructive: true,
+    );
+    if (ok) await cubit.startFresh();
+  }
+
+  Future<void> _confirmKeep(BuildContext context) async {
+    final cubit = context.read<SyncCubit>();
+    final ok = await _confirm(
+      context,
+      title: 'Add this data to this account?',
+      message:
+          'Everything on this phone, including data from the account that '
+          'was signed in before, is copied into this account.',
+      action: 'Add data',
+    );
+    if (ok) await cubit.keepAndAdd();
   }
 
   Future<void> _confirmDelete(BuildContext context) async {

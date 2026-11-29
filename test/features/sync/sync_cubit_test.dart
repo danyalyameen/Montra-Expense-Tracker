@@ -215,4 +215,32 @@ void main() {
     expect(analytics.names, contains(AnalyticsEvent.accountDeleted));
     await sync.close();
   });
+
+  test('another account signing in never receives this phone\'s data '
+      'unless asked', () async {
+    auth.accounts
+      ..['a@example.com'] = 'password a1'
+      ..['b@example.com'] = 'password b1';
+    final sync = cubit();
+    await sync.signIn('a@example.com', 'password a1');
+    await pumpEventQueue();
+    expect(inCloud('t-salary'), isTrue, reason: "A's data synced");
+    final pushesForA = cloud.pushes;
+
+    await sync.signOut();
+    expect(device.settings.read(SettingsKeys.receiptsUploaded), isNull);
+    await sync.signIn('b@example.com', 'password b1');
+    await pumpEventQueue();
+    expect(sync.state.otherAccountData, isTrue);
+    expect(cloud.pushes, pushesForA, reason: 'nothing pushed for B');
+
+    // B's cloud is empty (the fake cloud is shared, unlike the real one).
+    cloud.rows.clear();
+    await sync.startFresh();
+    await pumpEventQueue();
+    expect(sync.state.otherAccountData, isFalse);
+    expect(device.data.transactions, isEmpty, reason: 'phone wiped for B');
+    expect(device.settings.read(SettingsKeys.syncOwner), 'user-2');
+    await sync.close();
+  });
 }

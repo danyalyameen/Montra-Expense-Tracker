@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/sync/data/tracked_ledger_repository.dart';
@@ -59,6 +60,19 @@ class SyncEngine {
   final DateTime Function() _clock;
 
   LedgerRepository get _local => _repository.untracked;
+
+  /// Clears this phone's records and pending changes without telling the
+  /// cloud, so another account can start from its own data.
+  Future<void> eraseLocal() async {
+    for (var batch = await _log.pending(); batch.isNotEmpty;) {
+      await _log.clear(batch);
+      batch = await _log.pending();
+    }
+    await _local.replaceAll(
+      const LedgerSnapshot(categories: defaultCategories),
+    );
+    await _settings.write(SettingsKeys.syncCursor, null);
+  }
 
   Future<SyncReport> sync() async {
     final cursorText = _settings.read(SettingsKeys.syncCursor);

@@ -179,22 +179,26 @@ final class R2ReceiptCloud implements ReceiptCloud {
 
   final SupabaseClient _client;
 
-  Future<Uri> _link(String op, String transactionId) async {
+  Future<Uri> _link(String op, String transactionId, {int? bytes}) async {
     final res = await _client.functions.invoke(
       'receipt-url',
-      body: {'op': op, 'transactionId': transactionId},
+      body: {'op': op, 'transactionId': transactionId, 'bytes': ?bytes},
     );
     return Uri.parse((res.data as Map)['url'] as String);
   }
 
   @override
   Future<void> upload(String transactionId, String path) async {
-    final url = await _link('put', transactionId);
+    final file = File(path);
+    final bytes = await file.length();
+    // The link is signed for exactly this size and type.
+    final url = await _link('put', transactionId, bytes: bytes);
     final http = HttpClient();
     try {
       final request = await http.putUrl(url)
-        ..headers.contentType = ContentType('image', 'jpeg');
-      await request.addStream(File(path).openRead());
+        ..headers.contentType = ContentType('image', 'jpeg')
+        ..contentLength = bytes;
+      await request.addStream(file.openRead());
       final response = await request.close();
       await response.drain<void>();
       if (response.statusCode >= 300) {

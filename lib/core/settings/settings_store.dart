@@ -19,6 +19,9 @@ abstract final class SettingsKeys {
   static const String receiptsUploaded = 'receipts_uploaded';
   static const String receiptsToFetch = 'receipts_to_fetch';
 
+  /// The account whose data this phone holds (set after its first sync).
+  static const String syncOwner = 'sync_owner';
+
   /// Preferences carried in a backup. Reminders are left out: a restored
   /// phone has to grant notification permission again.
   static const List<String> backedUp = [themeMode, currency, privacyMode];
