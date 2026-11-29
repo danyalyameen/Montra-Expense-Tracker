@@ -150,6 +150,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(ConfettiBurst), findsOneWidget);
       await tester.pumpAndSettle();
+      // The first transaction gets its own success screen.
+      expect(find.text('Your first one is in'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
 
       expect(ledger.current.transactions, hasLength(1));
       expect(find.text('Dashboard'), findsOneWidget);
@@ -286,6 +290,10 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Food & Drinks'));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Budget set'), findsOneWidget);
+      expect(find.text('Set another budget'), findsOneWidget);
+      await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
       expect(ledger.current.budgets, hasLength(1));

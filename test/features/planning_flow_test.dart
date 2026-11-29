@@ -52,6 +52,11 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), '1000');
     await tester.tap(find.bySemanticsLabel('Create goal'));
     await tester.pumpAndSettle();
+    expect(find.text('Goal created'), findsOneWidget);
+    // Free plan: one goal, so the next one is offered with Pro.
+    expect(find.text('Set more goals with Pro'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
 
     expect(ledger.current.goals.single.name, 'New laptop');
     expect(find.text('New laptop'), findsOneWidget);
@@ -63,7 +68,11 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Add money').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(ConfettiBurst), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Goal reached!'), findsOneWidget);
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
     expect(find.text('100%'), findsOneWidget);

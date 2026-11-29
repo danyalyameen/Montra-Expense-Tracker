@@ -113,6 +113,9 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Continue'));
     await tester.pumpAndSettle();
+    // The first transaction has its own success screen.
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
     final saved = ledger.current.transactions.single;
     expect(saved.receiptPath, receipts.kept.single);
 

@@ -10,7 +10,6 @@ import 'package:expense_tracker/core/design_system/components/grouped_list.dart'
 import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/components/progress_ring.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
-import 'package:expense_tracker/core/design_system/feedback/celebration.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
@@ -18,10 +17,12 @@ import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/analytics_context.dart';
+import 'package:expense_tracker/features/engagement/presentation/success_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_ui.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
 import 'package:expense_tracker/features/pro/presentation/pro_gate.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -139,7 +140,15 @@ class GoalCard extends StatelessWidget {
     if (!context.mounted) return;
     // Reaching a goal is one of the app's biggest moments.
     if (amount.compareTo(remaining) >= 0 && remaining.isPositive) {
-      Celebration.show(context);
+      unawaited(
+        showSuccess(
+          Navigator.of(context, rootNavigator: true),
+          kind: SuccessKind.goalReached,
+          name: goal.name,
+          moreLabel: 'Set a new goal',
+          onMore: (c) => unawaited(showGoalForm(c)),
+        ),
+      );
     } else {
       unawaited(AppHaptics.success());
     }
@@ -337,9 +346,23 @@ class _GoalFormState extends State<_GoalForm> {
         targetDate: _targetDate,
       ),
     );
-    if (mounted) context.track(AnalyticsEvent.goalCreated);
-    unawaited(AppHaptics.success());
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    context.track(AnalyticsEvent.goalCreated);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final canMore =
+        context.read<ProCubit>().state.isPro ||
+        context.read<LedgerCubit>().state.goals.length < FreeLimits.goals;
+    final name = _name.trim();
+    Navigator.of(context).pop();
+    unawaited(
+      showSuccess(
+        navigator,
+        kind: SuccessKind.goalCreated,
+        name: name,
+        moreLabel: canMore ? 'Set another goal' : 'Set more goals with Pro',
+        onMore: (c) => unawaited(showGoalForm(c)),
+      ),
+    );
   }
 
   @override

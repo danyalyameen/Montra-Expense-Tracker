@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
@@ -15,6 +16,7 @@ import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/responsive/responsive_content.dart';
+import 'package:expense_tracker/features/engagement/presentation/success_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
@@ -123,7 +125,19 @@ class _AddTransactionView extends StatelessWidget {
     if (newIncome) {
       Celebration.show(context, palette: Celebration.incomePalette);
     } else if (cubit.state.wasFirstTransaction) {
-      Celebration.show(context);
+      // The first one gets its own moment, and an easy second step.
+      final navigator = Navigator.of(context, rootNavigator: true);
+      context.pop();
+      unawaited(
+        showSuccess(
+          navigator,
+          kind: SuccessKind.firstTransaction,
+          moreLabel: 'Add another',
+          onMore: (c) =>
+              c.push(AppRoutes.addTransaction(TransactionType.expense)),
+        ),
+      );
+      return;
     } else {
       AppToast.show(
         context,

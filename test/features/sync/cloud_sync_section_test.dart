@@ -40,6 +40,10 @@ void main() {
   testWidgets('without Pro it offers Pro', (tester) async {
     await tester.pumpApp(initialLocation: AppRoutes.profile, cloud: services());
     await openSection(tester);
+    await tester.ensureVisible(
+      find.text('Back up and sync across devices with Pro'),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Back up and sync across devices with Pro'));
     await tester.pumpAndSettle();
     expect(find.text(r'$4.99'), findsWidgets);
@@ -52,6 +56,8 @@ void main() {
       subscriptions: FakeSubscriptions(pro: true),
     );
     await openSection(tester);
+    await tester.ensureVisible(find.text('Turn on cloud sync'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Turn on cloud sync'));
     await tester.pumpAndSettle();
   }

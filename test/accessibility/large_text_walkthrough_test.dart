@@ -31,6 +31,9 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await tap(find.bySemanticsLabel('Continue'));
+    // The first transaction's success screen fits too, then closes.
+    expect(find.text('Your first one is in'), findsOneWidget);
+    await tap(find.text('Close'));
     expect(find.text('Dashboard'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Lunch with team'),

@@ -49,6 +49,7 @@ dependencies:
   xml: ^7.1.0
   # PDF receipts become a JPEG image like photos.
   image: 4.13.1
+  in_app_review: 2.0.12
 dev_dependencies:
   flutter_test:
     sdk: flutter

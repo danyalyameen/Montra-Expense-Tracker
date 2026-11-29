@@ -1,5 +1,6 @@
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
+import 'package:expense_tracker/core/config/brand.dart';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
@@ -15,6 +16,7 @@ import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/security/app_lock_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/backup/presentation/backup_actions.dart';
+import 'package:expense_tracker/features/engagement/presentation/rate_sheet.dart';
 import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
 import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -344,10 +346,17 @@ class ProfilePage extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.xxl),
-        const GroupedSection(
+        GroupedSection(
           header: 'About',
           children: [
             GroupedRow(
+              icon: AppIcons.star,
+              title: 'Rate ${Brand.appName}',
+              subtitle: 'Tell others what you think on Google Play',
+              showChevron: true,
+              onTap: () => showRateSheet(context),
+            ),
+            const GroupedRow(
               icon: AppIcons.info,
               title: 'Version',
               trailing: Text('1.0.0'),

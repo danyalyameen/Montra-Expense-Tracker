@@ -14,6 +14,7 @@ import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
+import 'package:expense_tracker/features/engagement/presentation/pro_tip_card.dart';
 import 'package:expense_tracker/features/home/domain/safe_to_spend.dart';
 import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
@@ -59,6 +60,7 @@ class HomePage extends StatelessWidget {
         _BalanceBlock(ready: ledger.ready, balance: ledger.balance(currency)),
         const SizedBox(height: AppSpacing.xxl),
         const _ReviewBanner(),
+        const ProTipCard(),
         _IncomeExpenseCards(totals: ledger.totalsForMonth(today, currency)),
         _SafeToSpendCard(
           safe: ledger.ready

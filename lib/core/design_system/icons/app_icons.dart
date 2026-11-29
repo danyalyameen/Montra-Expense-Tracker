@@ -182,5 +182,6 @@ abstract final class AppIcons {
   static const IconData mail = LucideIcons.mail;
   static const IconData signOut = LucideIcons.logOut;
   static const IconData add = LucideIcons.plus;
+  static const IconData star = LucideIcons.star;
   static const IconData subtract = LucideIcons.minus;
 }

@@ -21,6 +21,9 @@ import 'package:expense_tracker/features/autotrack/data/autotrack_store.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_runner.dart';
+import 'package:expense_tracker/features/engagement/data/engagement_store.dart';
+import 'package:expense_tracker/features/engagement/data/store_review.dart';
+import 'package:expense_tracker/features/engagement/presentation/engagement.dart';
 import 'package:expense_tracker/features/import/data/pdfrx_text_reader.dart';
 import 'package:expense_tracker/features/import/data/shared_files.dart';
 import 'package:expense_tracker/features/import/domain/statement_reader.dart';
@@ -67,6 +70,7 @@ class App extends StatefulWidget {
     this.pdfText = const PdfrxTextReader(),
     this.sharedFiles = const NoSharedFiles(),
     this.pdfPages = const PdfrxPageRenderer(),
+    this.storeReview = const NoStoreReview(),
     super.key,
   });
 
@@ -94,6 +98,9 @@ class App extends StatefulWidget {
 
   /// Turns PDF receipts into images.
   final PdfPageRenderer pdfPages;
+
+  /// Google Play's review dialog and store page.
+  final StoreReview storeReview;
 
   /// The logo animation on a cold start (off in tests).
   final bool showLogoIntro;
@@ -196,6 +203,12 @@ class _AppState extends State<App> {
         RepositoryProvider.value(value: widget.analytics),
         RepositoryProvider<PdfTextReader>.value(value: widget.pdfText),
         RepositoryProvider<PdfPageRenderer>.value(value: widget.pdfPages),
+        RepositoryProvider(
+          create: (_) => Engagement(
+            store: EngagementStore(widget.settings),
+            review: widget.storeReview,
+          ),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [

@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
-import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
@@ -12,10 +12,13 @@ import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/responsive/responsive_content.dart';
+import 'package:expense_tracker/features/engagement/presentation/success_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/pickers.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/transaction_widgets.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_gate.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -83,8 +86,33 @@ class _CreateBudgetPageState extends State<CreateBudgetPage> {
     );
     if (!mounted) return;
     context.track(AnalyticsEvent.budgetCreated);
-    AppToast.show(context, 'Budget created');
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final month = widget.month;
+    final name = cubit.state.categoryById(_categoryId)?.name;
+    final canMore =
+        context.read<ProCubit>().state.isPro ||
+        cubit.state.budgetsForMonth(month).length < FreeLimits.budgetsPerMonth;
     context.pop();
+    unawaited(
+      showSuccess(
+        navigator,
+        kind: SuccessKind.budgetCreated,
+        name: name,
+        moreLabel: canMore ? 'Set another budget' : 'Set more budgets with Pro',
+        onMore: (c) async {
+          final count = c.read<LedgerCubit>().state.budgetsForMonth(month);
+          if (!await ensurePro(
+                c,
+                withinFree: count.length < FreeLimits.budgetsPerMonth,
+                source: 'budget_success',
+              ) ||
+              !c.mounted) {
+            return;
+          }
+          unawaited(c.push(AppRoutes.createBudget(month)));
+        },
+      ),
+    );
   }
 
   @override
