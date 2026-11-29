@@ -5,6 +5,8 @@ import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
+import 'package:expense_tracker/core/observability/posthog_analytics.dart';
+import 'package:expense_tracker/core/observability/sentry_error_reporter.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/drift/drift_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/data/drift/drift_settings_store.dart';
@@ -25,20 +27,34 @@ Future<void> configureDependencies(AppConfig config) async {
   final settings = DriftSettingsStore(database);
   await Future.wait([ledger.load(), settings.load()]);
 
+  // Error tracing and product analytics, only when their keys are set
+  // (env/*.json). Without them nothing leaves the phone.
+  ErrorReporter reporter = const DebugErrorReporter();
+  if (config.sentryDsn.isNotEmpty) {
+    await SentryErrorReporter.init(config);
+    reporter = const SentryErrorReporter();
+  }
+  Analytics analytics = DebugAnalytics();
+  if (config.posthogApiKey.isNotEmpty) {
+    analytics = await PostHogAnalytics.init(
+      config,
+      enabled: settings.read(SettingsKeys.analytics) != 'false',
+    );
+  }
+
   // Started now so a reminder that launched the app is not missed. A
   // failure only means no reminders; it must never stop the app opening.
   final reminders = LocalNotificationScheduler();
   unawaited(
     reminders.init().catchError((Object error, StackTrace stackTrace) {
-      getIt<ErrorReporter>().recordError(error, stackTrace);
+      reporter.recordError(error, stackTrace);
     }),
   );
 
   getIt
     ..registerSingleton<AppConfig>(config)
-    // Swapped for Sentry / PostHog implementations once their keys are set.
-    ..registerSingleton<ErrorReporter>(const DebugErrorReporter())
-    ..registerSingleton<Analytics>(DebugAnalytics())
+    ..registerSingleton<ErrorReporter>(reporter)
+    ..registerSingleton<Analytics>(analytics)
     ..registerSingleton<RegionDetector>(const PlatformRegionDetector())
     ..registerSingleton<LedgerDatabase>(database)
     ..registerSingleton<LedgerRepository>(ledger)

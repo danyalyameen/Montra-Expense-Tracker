@@ -14,6 +14,8 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
+import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
@@ -633,6 +635,13 @@ class _RecurringFormState extends State<_RecurringForm> {
     );
     // Anything already due is recorded straight away.
     await cubit.postDueRecurring(DateTime.now());
+    if (mounted && _existing == null) {
+      context.track(AnalyticsEvent.recurringCreated, {
+        'frequency': _frequency.name,
+        'auto': _autoPost,
+        'trial': _trial,
+      });
+    }
     unawaited(AppHaptics.success());
     if (mounted) Navigator.of(context).pop();
   }

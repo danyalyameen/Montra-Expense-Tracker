@@ -6,6 +6,7 @@ import 'package:expense_tracker/app/app_bloc_observer.dart';
 import 'package:expense_tracker/app/di.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
@@ -54,6 +55,7 @@ Future<void> bootstrap() async {
       ledgerRepository: getIt<LedgerRepository>(),
       settings: getIt<SettingsStore>(),
       reminderScheduler: getIt<ReminderScheduler>(),
+      analytics: getIt<Analytics>(),
     ),
   );
 }

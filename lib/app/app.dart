@@ -6,6 +6,8 @@ import 'package:expense_tracker/core/config/brand.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
+import 'package:expense_tracker/core/observability/analytics_consent_cubit.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/security/app_lock_cubit.dart';
 import 'package:expense_tracker/core/security/app_lock_gate.dart';
@@ -39,6 +41,7 @@ class App extends StatefulWidget {
     this.fileSharer = const SharePlusFileSharer(),
     this.deviceAuth = const LocalDeviceAuth(),
     this.receipts = const DeviceReceiptStore(),
+    this.analytics = const NoAnalytics(),
     super.key,
   });
 
@@ -51,6 +54,7 @@ class App extends StatefulWidget {
   final FileSharer fileSharer;
   final DeviceAuth deviceAuth;
   final ReceiptStore receipts;
+  final Analytics analytics;
 
   @override
   State<App> createState() => _AppState();
@@ -70,6 +74,19 @@ class _AppState extends State<App> {
       (_) => _router.go(AppRoutes.planSection(PlanningSection.recurring)),
     );
     unawaited(_setUpShortcuts());
+    unawaited(widget.analytics.track(AnalyticsEvent.appOpened));
+    // Screen views by route pattern ("/transaction/:id"), never with ids.
+    _router.routerDelegate.addListener(_trackScreen);
+  }
+
+  String? _lastScreen;
+
+  void _trackScreen() {
+    // The top-most route, pushed ones included.
+    final path = _router.state.fullPath ?? '';
+    if (path.isEmpty || path == _lastScreen) return;
+    _lastScreen = path;
+    unawaited(widget.analytics.screen(path));
   }
 
   /// Long-pressing the app icon offers Add expense, Add income and
@@ -96,6 +113,7 @@ class _AppState extends State<App> {
   @override
   void dispose() {
     unawaited(_reminderTaps.cancel());
+    _router.routerDelegate.removeListener(_trackScreen);
     _router.dispose();
     super.dispose();
   }
@@ -108,12 +126,19 @@ class _AppState extends State<App> {
         RepositoryProvider.value(value: widget.fileSharer),
         RepositoryProvider.value(value: widget.settings),
         RepositoryProvider.value(value: widget.receipts),
+        RepositoryProvider.value(value: widget.analytics),
       ],
       child: MultiBlocProvider(
         providers: [
           BlocProvider(create: (_) => ThemeModeCubit(widget.settings)),
           BlocProvider(create: (_) => PrivacyModeCubit(widget.settings)),
           BlocProvider(create: (_) => LedgerCubit(widget.ledgerRepository)),
+          BlocProvider(
+            create: (_) => AnalyticsConsentCubit(
+              analytics: widget.analytics,
+              settings: widget.settings,
+            ),
+          ),
           BlocProvider(
             create: (_) => AppLockCubit(
               auth: widget.deviceAuth,

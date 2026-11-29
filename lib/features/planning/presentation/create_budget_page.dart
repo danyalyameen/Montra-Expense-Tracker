@@ -8,6 +8,8 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
+import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/responsive/responsive_content.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -78,6 +80,7 @@ class _CreateBudgetPageState extends State<CreateBudgetPage> {
         alertPercent: _alert ? _alertPercent.round() : null,
       ),
     );
+    if (mounted) context.track(AnalyticsEvent.budgetCreated);
     unawaited(AppHaptics.success());
     if (mounted) context.pop();
   }

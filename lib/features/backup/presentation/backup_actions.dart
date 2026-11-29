@@ -6,6 +6,8 @@ import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
+import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
@@ -36,6 +38,7 @@ Future<void> backUp(BuildContext context, {DateTime? now}) async {
       content: BackupCodec.encode(backup),
       mimeType: 'application/json',
     );
+    if (context.mounted) context.track(AnalyticsEvent.backupCreated);
     unawaited(AppHaptics.success());
   } on Object {
     if (context.mounted) {
@@ -125,6 +128,7 @@ Future<void> restoreBackup(BuildContext context) async {
   await context.read<LedgerCubit>().replaceAll(s);
   if (!context.mounted) return;
   _applySettings(context, backup.settings);
+  context.track(AnalyticsEvent.backupRestored);
   unawaited(AppHaptics.success());
   await _tell(
     context,

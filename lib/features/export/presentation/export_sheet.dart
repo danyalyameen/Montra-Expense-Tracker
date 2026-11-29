@@ -7,6 +7,8 @@ import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
+import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/export/domain/csv_export.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -57,6 +59,9 @@ class _ExportSheetState extends State<_ExportSheet> {
         mimeType: 'text/csv',
         origin: origin,
       );
+      if (mounted) {
+        context.track(AnalyticsEvent.csvExported, {'range': _range.name});
+      }
       unawaited(AppHaptics.success());
       if (mounted) Navigator.of(context).pop();
     } on Object {

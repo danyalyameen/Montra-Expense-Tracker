@@ -21,7 +21,22 @@ enum AnalyticsEvent {
   purchaseCancelled('purchase_cancelled'),
   purchaseFailed('purchase_failed'),
   restoreStarted('restore_started'),
-  restoreCompleted('restore_completed');
+  restoreCompleted('restore_completed'),
+  recurringCreated('recurring_created'),
+  goalCreated('goal_created'),
+  debtCreated('debt_created'),
+  categoryCreated('category_created'),
+  backupCreated('backup_created'),
+  backupRestored('backup_restored'),
+  csvExported('csv_exported'),
+  appLockEnabled('app_lock_enabled'),
+  remindersEnabled('reminders_enabled'),
+  reportViewed('report_viewed'),
+  signInStarted('sign_in_started'),
+  signInCompleted('sign_in_completed'),
+  syncCompleted('sync_completed'),
+  syncFailed('sync_failed'),
+  accountDeleted('account_deleted');
 
   const AnalyticsEvent(this.wireName);
 
@@ -64,4 +79,21 @@ final class DebugAnalytics implements Analytics {
   Future<void> setEnabled({required bool enabled}) async {
     _enabled = enabled;
   }
+}
+
+/// Sends nothing: for tests and builds without an analytics key.
+final class NoAnalytics implements Analytics {
+  const NoAnalytics();
+
+  @override
+  Future<void> track(
+    AnalyticsEvent event, {
+    Map<String, Object> properties = const {},
+  }) async {}
+
+  @override
+  Future<void> screen(String name) async {}
+
+  @override
+  Future<void> setEnabled({required bool enabled}) async {}
 }

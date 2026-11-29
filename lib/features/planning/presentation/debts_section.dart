@@ -14,6 +14,8 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
+import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_ui.dart';
@@ -299,6 +301,7 @@ class _DebtFormState extends State<_DebtForm> {
         note: _note.trim(),
       ),
     );
+    if (mounted) context.track(AnalyticsEvent.debtCreated);
     unawaited(AppHaptics.success());
     if (mounted) Navigator.of(context).pop();
   }

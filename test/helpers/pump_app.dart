@@ -7,6 +7,7 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/security/device_auth.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
@@ -87,6 +88,7 @@ extension PumpApp on WidgetTester {
     SettingsStore? settings,
     DeviceAuth deviceAuth = const FakeDeviceAuth(),
     ReceiptStore? receipts,
+    Analytics analytics = const NoAnalytics(),
 
     /// Pages with endless animations (skeleton shimmer) never settle; pass
     /// `false` and pump frames manually instead.
@@ -108,6 +110,7 @@ extension PumpApp on WidgetTester {
         reminderScheduler: reminderScheduler ?? FakeReminderScheduler(),
         deviceAuth: deviceAuth,
         receipts: receipts ?? FakeReceiptStore(),
+        analytics: analytics,
       ),
     );
     if (settle) {
@@ -227,4 +230,26 @@ class FakeReceiptStore implements ReceiptStore {
 
   @override
   Future<void> remove(String path) async => removed.add(path);
+}
+
+/// Keeps every analytics call for assertions.
+class RecordingAnalytics implements Analytics {
+  final List<(AnalyticsEvent, Map<String, Object>)> events = [];
+  final List<String> screens = [];
+  bool enabled = true;
+
+  Iterable<AnalyticsEvent> get names => events.map((e) => e.$1);
+
+  @override
+  Future<void> track(
+    AnalyticsEvent event, {
+    Map<String, Object> properties = const {},
+  }) async => events.add((event, properties));
+
+  @override
+  Future<void> screen(String name) async => screens.add(name);
+
+  @override
+  Future<void> setEnabled({required bool enabled}) async =>
+      this.enabled = enabled;
 }
