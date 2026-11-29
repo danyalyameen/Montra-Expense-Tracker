@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/features/autotrack/data/autotrack_platform.dart';
 import 'package:expense_tracker/features/autotrack/data/autotrack_store.dart';
+import 'package:expense_tracker/features/autotrack/domain/ai_categorizer.dart';
 import 'package:expense_tracker/features/autotrack/domain/autotrack.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
@@ -40,7 +41,15 @@ final class AutoTrackState extends Equatable {
     this.review = const {},
     this.filled = const {},
     this.balances = const {},
+    this.aiAvailable = false,
+    this.aiEnabled = false,
   });
+
+  /// This build can reach Gemini (through Tilly's server).
+  final bool aiAvailable;
+
+  /// The user allowed merchant names to be sent to Gemini.
+  final bool aiEnabled;
 
   final bool supported;
   final bool hasAccess;
@@ -67,6 +76,8 @@ final class AutoTrackState extends Equatable {
     Map<String, String>? review,
     Map<String, String>? filled,
     Map<String, ({int minor, DateTime at})>? balances,
+    bool? aiAvailable,
+    bool? aiEnabled,
   }) => AutoTrackState(
     supported: supported ?? this.supported,
     hasAccess: hasAccess ?? this.hasAccess,
@@ -74,6 +85,8 @@ final class AutoTrackState extends Equatable {
     review: review ?? this.review,
     filled: filled ?? this.filled,
     balances: balances ?? this.balances,
+    aiAvailable: aiAvailable ?? this.aiAvailable,
+    aiEnabled: aiEnabled ?? this.aiEnabled,
   );
 
   @override
@@ -84,6 +97,8 @@ final class AutoTrackState extends Equatable {
     review,
     filled,
     balances,
+    aiAvailable,
+    aiEnabled,
   ];
 }
 
@@ -95,14 +110,22 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
     required this._platform,
     required this._store,
     required this._ledger,
+    this._ai = const NoAiCategorizer(),
   }) : super(const AutoTrackState()) {
-    emit(_fromStore().copyWith(supported: _platform.isSupported));
+    emit(
+      _fromStore().copyWith(
+        supported: _platform.isSupported,
+        aiAvailable: _ai.available,
+        aiEnabled: _ai.available && _store.aiEnabled,
+      ),
+    );
     _captured = _platform.captured.listen((_) => unawaited(process()));
   }
 
   final AutoTrackPlatform _platform;
   final AutoTrackStore _store;
   final LedgerRepository _ledger;
+  final AiCategorizer _ai;
   late final StreamSubscription<void> _captured;
   Future<int>? _running;
   static const Uuid _uuid = Uuid();
@@ -174,6 +197,8 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
           filled[p.transaction.id] = 'learned:$key';
         case FilledBy.guessed:
           filled[p.transaction.id] = 'guessed:$key';
+        case FilledBy.ai:
+          filled[p.transaction.id] = 'ai:$key';
       }
       final reported = p.reportedBalance;
       if (reported != null) {
@@ -197,7 +222,74 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
     if (!isClosed) {
       emit(state.copyWith(review: review, filled: filled, balances: balances));
     }
+    await fillWithAi();
     return planned.length;
+  }
+
+  /// Lets Gemini choose categories, or stops it. Nothing is sent until on.
+  Future<void> setAiEnabled({required bool enabled}) async {
+    await _store.setAiEnabled(enabled: enabled);
+    if (!isClosed) emit(state.copyWith(aiEnabled: enabled && _ai.available));
+    if (enabled) await fillWithAi();
+  }
+
+  /// Sends the merchants of payments waiting under Needs category to
+  /// Gemini (each name once) and moves those it places to Auto-filled,
+  /// marked "AI". Does nothing unless the user turned it on. A failure
+  /// (offline, daily limit) leaves them waiting.
+  Future<void> fillWithAi() async {
+    if (!state.aiEnabled || state.review.isEmpty) return;
+    final ledger = _ledger.current;
+    final byKey = <String, List<LedgerTransaction>>{};
+    final items = <AiItem>[];
+    for (final t in ledger.transactions) {
+      final key = state.review[t.id];
+      if (key == null) continue;
+      final id = key.isEmpty ? t.id : key;
+      final list = byKey.putIfAbsent(id, () => []);
+      if (list.isEmpty && t.note.trim().isNotEmpty) {
+        items.add(AiItem(id: id, text: t.note.trim(), type: t.type));
+      }
+      list.add(t);
+    }
+    if (items.isEmpty) return;
+    Map<String, String> answer;
+    try {
+      answer = await _ai.categorize(items, ledger.categories);
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+      return;
+    }
+    if (answer.isEmpty || isClosed) return;
+    final review = {...state.review};
+    final filled = {...state.filled};
+    for (final MapEntry(key: id, value: categoryId) in answer.entries) {
+      for (final t in byKey[id] ?? const <LedgerTransaction>[]) {
+        if (!ledger.categories.any(
+          (c) => c.id == categoryId && c.type == t.type,
+        )) {
+          continue;
+        }
+        await _ledger.saveTransaction(
+          LedgerTransaction(
+            id: t.id,
+            type: t.type,
+            amount: t.amount,
+            walletId: t.walletId,
+            toWalletId: t.toWalletId,
+            categoryId: categoryId,
+            note: t.note,
+            occurredAt: t.occurredAt,
+            receiptPath: t.receiptPath,
+          ),
+        );
+        final key = review.remove(t.id) ?? '';
+        filled[t.id] = 'ai:$key';
+      }
+    }
+    await _store.saveReview(review);
+    await _store.saveFilled(filled);
+    if (!isClosed) emit(state.copyWith(review: review, filled: filled));
   }
 
   /// Saves imported statement lines and lists them for a check, like
@@ -216,11 +308,14 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
           filled[p.transaction.id] = 'learned:$key';
         case FilledBy.guessed:
           filled[p.transaction.id] = 'guessed:$key';
+        case FilledBy.ai:
+          filled[p.transaction.id] = 'ai:$key';
       }
     }
     await _store.saveReview(review);
     await _store.saveFilled(filled);
     if (!isClosed) emit(state.copyWith(review: review, filled: filled));
+    await fillWithAi();
   }
 
   /// Learned merchant rules, for the import preview.

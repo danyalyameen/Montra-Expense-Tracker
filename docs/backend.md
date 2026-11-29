@@ -30,6 +30,8 @@ App ──publishable keys only──▶ Supabase (Auth + Postgres with RLS)
 | `REVENUECAT_WEBHOOK_SECRET` | Supabase secrets | **Yes** |
 | `REVENUECAT_SECRET_API_KEY` (`sk_…`) | Supabase secrets | **Yes** |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Supabase secrets | **Yes** |
+| `GEMINI_API_KEY` (Google AI Studio) | Supabase secrets | **Yes** |
+| `GEMINI_MODEL` (optional, default `gemini-flash-latest`), `AI_DAILY_PER_IP` (default 30), `AI_DAILY_TOTAL` (default 2000) | Supabase secrets | No |
 | Supabase service role key | Never copied anywhere: Edge Functions get it automatically | **Yes** |
 
 `env/*.json` is git-ignored. Do not put a secret in it: everything in it
@@ -143,6 +145,16 @@ does not send a Supabase token). The other three require a signed-in user.
 | `refresh-entitlement` | Asks RevenueCat directly, right after a purchase, so sync works before the webhook arrives. |
 | `receipt-url` | Gives a short-lived link for one photo in the user's own folder. Uploads need Pro, a synced transaction, and are signed for the exact size (max 10 MB, 2-minute link). |
 | `delete-account` | Deletes the user's photos, synced records, entitlement and login. |
+| `categorize` | Smart categories: sends merchant names (never amounts, dates or accounts) to Gemini and returns category ids from the app's own list. Off until the user allows it. Limited per hashed IP and per day for the whole app. |
+
+**Gemini and the EU/UK.** Google's Gemini API terms allow only *paid*
+services for apps offered to users in the EEA, Switzerland and the UK, and
+the free tier lets Google use the content to improve its products. Create
+the key in a Google Cloud project **with billing enabled** (Flash costs
+little), then set `GEMINI_API_KEY`. `gemini-flash-latest` follows Google's
+newest Flash model; set `GEMINI_MODEL` to a fixed model id to pin it.
+Deploy with `supabase functions deploy categorize --no-verify-jwt` (free
+users have no account; the daily limits protect the bill).
 
 ## 5. Sentry and PostHog
 

@@ -239,6 +239,7 @@ class _AppState extends State<App> {
                 platform: widget.autoTrack,
                 store: AutoTrackStore(widget.settings),
                 ledger: widget.ledgerRepository,
+                ai: widget.cloud.ai,
               );
               _autoTrackHasItems = () =>
                   cubit.state.review.isNotEmpty ||

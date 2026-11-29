@@ -102,6 +102,9 @@ enum FilledBy {
   /// Tilly guessed it from the merchant's name.
   guessed,
 
+  /// Gemini chose it (only when the user allowed it).
+  ai,
+
   /// Nothing to go on: the user should pick one.
   none,
 }

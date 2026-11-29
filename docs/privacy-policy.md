@@ -41,6 +41,7 @@ Backups and CSV exports are files you create and send wherever you choose
 | Purchase status: whether you have Pro and when it renews | When you buy or restore Pro | To give you Pro | Google Play, RevenueCat (processor) |
 | Email address | Only if you turn on cloud sync (Pro) | To create your account and sign you in | Supabase (processor), our email provider |
 | Your financial data and receipt photos | Only if you turn on cloud sync (Pro) | To keep your devices in sync and backed up | Supabase and Cloudflare R2 (processors) |
+| Shop and payer names (for example "Joe's Diner"), never amounts, dates or accounts | Only if you turn on Smart categories | To choose a category for places the app does not recognise | Google Gemini API (processor), through our server |
 
 We do not sell your data, show ads, or use your data for advertising. We do
 not connect to your bank. Payments are handled by Google Play; we never see

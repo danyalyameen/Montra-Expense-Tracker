@@ -12,6 +12,7 @@ import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
+import 'package:expense_tracker/features/autotrack/presentation/ai_categories_row.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -175,6 +176,10 @@ class _AutoTrackReviewPageState extends State<AutoTrackReviewPage> {
           onChanged: (t) => setState(() => _tab = t),
         ),
         const SizedBox(height: AppSpacing.lg),
+        if (!showFilled && needs.isNotEmpty) ...[
+          const AiCategoriesRow(),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         if (items.isEmpty)
           EmptyState(
             icon: AppIcons.paid,
@@ -203,9 +208,11 @@ class _AutoTrackReviewPageState extends State<AutoTrackReviewPage> {
                   subtitle: [
                     ledger.categoryById(t.categoryId)?.name ?? 'No category',
                     if (showFilled)
-                      (state.filled[t.id] ?? '').startsWith('guessed')
-                          ? 'guessed'
-                          : 'remembered',
+                      switch ((state.filled[t.id] ?? '').split(':').first) {
+                        'guessed' => 'guessed',
+                        'ai' => 'AI',
+                        _ => 'remembered',
+                      },
                     DateFormat.MMMd().add_jm().format(t.occurredAt),
                   ].join(' · '),
                   trailing: t.type == TransactionType.income

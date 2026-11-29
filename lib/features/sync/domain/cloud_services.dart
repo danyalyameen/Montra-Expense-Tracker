@@ -1,3 +1,4 @@
+import 'package:expense_tracker/features/autotrack/domain/ai_categorizer.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_auth.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_store.dart';
 import 'package:expense_tracker/features/sync/domain/receipt_sync.dart';
@@ -11,6 +12,7 @@ final class CloudServices {
     this.store,
     this.receipts,
     this.localWrites = const Stream.empty(),
+    this.ai = const NoAiCategorizer(),
   });
 
   const CloudServices.none()
@@ -18,7 +20,8 @@ final class CloudServices {
       engine = null,
       store = null,
       receipts = null,
-      localWrites = const Stream.empty();
+      localWrites = const Stream.empty(),
+      ai = const NoAiCategorizer();
 
   final CloudAuth auth;
   final SyncEngine? engine;
@@ -27,4 +30,7 @@ final class CloudServices {
 
   /// Changes made in the app, to sync shortly after.
   final Stream<void> localWrites;
+
+  /// Categories by Gemini, through the server, when the user allows it.
+  final AiCategorizer ai;
 }

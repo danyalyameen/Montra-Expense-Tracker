@@ -14,6 +14,7 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
+import 'package:expense_tracker/features/autotrack/presentation/ai_categories_row.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
 import 'package:expense_tracker/features/import/domain/import_planner.dart';
@@ -353,6 +354,8 @@ class _ImportPageState extends State<ImportPage> {
             ),
           ],
         ),
+        const SizedBox(height: AppSpacing.lg),
+        const AiCategoriesRow(),
         const SizedBox(height: AppSpacing.xxl),
         if (count > 0)
           GroupedSection(

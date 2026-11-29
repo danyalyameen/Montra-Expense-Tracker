@@ -12,6 +12,7 @@ import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/features/autotrack/domain/autotrack.dart';
+import 'package:expense_tracker/features/autotrack/presentation/ai_categories_row.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/pickers.dart';
@@ -207,6 +208,10 @@ class _AutoTrackPageState extends State<AutoTrackPage>
                 ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xxl),
+        ],
+        if (state.aiAvailable) ...[
+          const AiCategoriesRow(),
           const SizedBox(height: AppSpacing.xxl),
         ],
         if (state.hasAccess) ...[

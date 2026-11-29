@@ -13,6 +13,7 @@ final class AutoTrackStore {
   static const String _review = 'autotrack_review';
   static const String _ids = 'autotrack_ids';
   static const String _filled = 'autotrack_filled';
+  static const String _ai = 'ai_categories';
   static const String _balances = 'autotrack_balances';
 
   /// Recent auto-recorded ids kept, so a hand-entered twin is still found.
@@ -53,6 +54,11 @@ final class AutoTrackStore {
   /// Wallet id → "minorUnits@isoTime" of the last balance a bank showed.
   Map<String, String> get balances => _map(_balances);
   Future<void> saveBalances(Map<String, String> v) => _writeMap(_balances, v);
+
+  /// The user allowed merchant names to be sent to Gemini.
+  bool get aiEnabled => _settings.read(_ai) == 'true';
+  Future<void> setAiEnabled({required bool enabled}) =>
+      _settings.write(_ai, enabled ? 'true' : null);
 
   List<String> get autoIds {
     final raw = _settings.read(_ids);

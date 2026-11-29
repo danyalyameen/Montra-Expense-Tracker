@@ -8,6 +8,7 @@ import 'package:expense_tracker/core/observability/error_reporter.dart';
 import 'package:expense_tracker/core/observability/posthog_analytics.dart';
 import 'package:expense_tracker/core/observability/sentry_error_reporter.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/features/autotrack/data/gemini_categorizer.dart';
 import 'package:expense_tracker/features/ledger/data/drift/drift_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/data/drift/drift_settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/drift/ledger_database.dart';
@@ -105,6 +106,7 @@ Future<void> configureDependencies(AppConfig config) async {
         settings: settings,
       ),
       localWrites: ledger.localWrites,
+      ai: GeminiCategorizer(client),
     );
   }
 
