@@ -107,6 +107,13 @@ void main() {
       expect(restored.settings, {'currency': 'PKR', 'theme_mode': 'dark'});
     });
 
+    test('restores backups made before the app was named Tilly', () {
+      final legacy = backupOf(everything())
+          .replaceFirst('"tilly-backup"', '"expense-tracker-backup"');
+      expect(legacy, contains('expense-tracker-backup'));
+      expect(BackupCodec.decode(legacy).snapshot, everything());
+    });
+
     test('names the file by date', () {
       expect(BackupCodec.fileName(created), 'tilly-backup-2026-11-29.json');
     });
