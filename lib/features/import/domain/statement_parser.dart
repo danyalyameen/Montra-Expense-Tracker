@@ -433,6 +433,17 @@ abstract final class StatementParser {
 
   // Dates ------------------------------------------------------------------
 
+  /// Reads one date; [dayFirst] settles 05/11 (Europe) against 11/05 (US).
+  static DateTime? parseDate(String s, {required bool dayFirst}) =>
+      _date(s, dayFirst);
+
+  /// Signed minor units from "-12.50", "(12.50)", "1.234,56", "12.50 DR".
+  static int? parseMoney(String s, Currency currency) => _money(s, currency);
+
+  /// Whether dates in [cells] put the day first.
+  static bool dayFirst(List<String> cells, Currency currency) =>
+      _dateOrder(cells, currency);
+
   static const _months = {
     'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6, 'jul': 7,
     'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12, //

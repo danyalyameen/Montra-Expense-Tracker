@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:expense_tracker/core/design_system/components/amount_text.dart';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
+import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
@@ -16,6 +18,7 @@ import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
 import 'package:expense_tracker/features/import/domain/import_planner.dart';
 import 'package:expense_tracker/features/import/domain/statement_parser.dart';
+import 'package:expense_tracker/features/import/domain/statement_reader.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
@@ -31,7 +34,10 @@ import 'package:material_ui/material_ui.dart';
 /// are filled in on the phone and the result is listed under Review for a
 /// quick check.
 class ImportPage extends StatefulWidget {
-  const ImportPage({super.key});
+  const ImportPage({super.key, this.initialFile});
+
+  /// A file shared with Tilly from another app (an email attachment).
+  final StatementFile? initialFile;
 
   static const String route = '/import';
 
@@ -40,11 +46,109 @@ class ImportPage extends StatefulWidget {
 }
 
 class _ImportPageState extends State<ImportPage> {
-  String? _text;
+  StatementFile? _file;
+  Statement? _statement;
+  String? _password;
   String? _error;
   String? _walletId;
+  String? _readFor;
+  bool _loading = false;
   bool _flip = false;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final shared = widget.initialFile;
+    if (shared != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _open(shared));
+    }
+  }
+
+  void _open(StatementFile file) {
+    setState(() {
+      _file = file;
+      _statement = null;
+      _password = null;
+      _error = null;
+      _flip = false;
+    });
+    unawaited(_read());
+  }
+
+  /// Reads the file for the chosen wallet's currency, asking for a
+  /// password when it is locked.
+  Future<void> _read() async {
+    final file = _file;
+    final wallet = _walletIn(context.read<LedgerCubit>().state);
+    if (file == null || wallet == null || _loading) return;
+    final currency = wallet.openingBalance.currency;
+    final reader = StatementReader(context.read<PdfTextReader>());
+    setState(() => _loading = true);
+    try {
+      final statement = await reader.read(file, currency, password: _password);
+      if (!mounted) return;
+      setState(() {
+        _statement = statement;
+        _readFor = currency.code;
+        _error = null;
+      });
+    } on PasswordRequired catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      final password = await _askPassword(file.name, wrong: e.wrong);
+      if (!mounted) return;
+      if (password == null) {
+        setState(() => _file = null);
+        return;
+      }
+      _password = password;
+      await _read();
+      return;
+    } on StatementFormatException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on Object {
+      if (mounted) {
+        setState(() => _error = 'Could not read this file. Please try again.');
+      }
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<String?> _askPassword(String name, {required bool wrong}) {
+    var text = '';
+    return showGlassSheet<String>(
+      context,
+      title: 'This file is protected',
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            wrong
+                ? 'That password did not open $name. Try again.'
+                : 'Enter the password your bank gave for $name. It is used '
+                      'only to open the file on your phone and is not saved.',
+            textAlign: TextAlign.center,
+            style: sheetContext.textStyles.subheadline,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppTextField(
+            hint: 'Password',
+            obscure: true,
+            textCapitalization: TextCapitalization.none,
+            onChanged: (v) => text = v,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            label: 'Open',
+            expanded: true,
+            onPressed: () => Navigator.of(sheetContext).pop(text),
+          ),
+        ],
+      ),
+    );
+  }
 
   Wallet? _walletIn(LedgerState ledger) {
     final wallets = ledger.wallets;
@@ -55,23 +159,17 @@ class _ImportPageState extends State<ImportPage> {
 
   Future<void> _choose() async {
     final files = context.read<FileSharer>();
-    String? text;
+    ({String name, Uint8List bytes})? picked;
     try {
-      text = await files.pickText(
-        extensions: const ['csv', 'ofx', 'qfx', 'qif', 'txt'],
-      );
+      picked = await files.pickFile(extensions: StatementReader.extensions);
     } on Object {
       if (mounted) {
         setState(() => _error = 'Could not open the file. Please try again.');
       }
       return;
     }
-    if (text == null || !mounted) return;
-    setState(() {
-      _text = text;
-      _error = null;
-      _flip = false;
-    });
+    if (picked == null || !mounted) return;
+    _open(StatementFile(name: picked.name, bytes: picked.bytes));
   }
 
   Future<void> _pickWallet() async {
@@ -87,7 +185,10 @@ class _ImportPageState extends State<ImportPage> {
       selectedId: _walletIn(ledger.state)?.id,
       title: 'Import into',
     );
-    if (id != null && mounted) setState(() => _walletId = id);
+    if (id != null && mounted) {
+      setState(() => _walletId = id);
+      unawaited(_read());
+    }
   }
 
   Future<void> _import(ImportPlan plan) async {
@@ -107,9 +208,26 @@ class _ImportPageState extends State<ImportPage> {
   Widget build(BuildContext context) {
     final ledger = context.watch<LedgerCubit>().state;
     final wallet = _walletIn(ledger);
-    final text = _text;
+    final statement = _statement;
+    // The wallet changed to another currency: read the file again.
+    if (wallet != null &&
+        statement != null &&
+        _readFor != wallet.openingBalance.currency.code &&
+        !_loading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _read());
+    }
 
-    if (wallet == null || text == null) {
+    if (_loading) {
+      return const DetailScaffold(
+        title: 'Import transactions',
+        children: [
+          SizedBox(height: 120),
+          Center(child: CircularProgressIndicator.adaptive()),
+        ],
+      );
+    }
+
+    if (wallet == null || statement == null) {
       return DetailScaffold(
         title: 'Import transactions',
         bottom: wallet == null
@@ -129,21 +247,6 @@ class _ImportPageState extends State<ImportPage> {
       );
     }
 
-    final Statement statement;
-    try {
-      statement = StatementParser.parse(text, wallet.openingBalance.currency);
-    } on StatementFormatException catch (e) {
-      return DetailScaffold(
-        title: 'Import transactions',
-        bottom: AppButton(
-          label: 'Choose another file',
-          icon: AppIcons.attachment,
-          expanded: true,
-          onPressed: _choose,
-        ),
-        children: [_Intro(error: e.message)],
-      );
-    }
     final rows = _flip
         ? [for (final r in statement.rows) r.flipped()]
         : statement.rows;
@@ -369,7 +472,9 @@ class _Intro extends StatelessWidget {
               step(
                 '1',
                 "In your bank's app or website, download your transaction "
-                    'history as CSV, OFX, QFX or QIF.',
+                    'history or statement: CSV, Excel (XLSX), PDF, OFX, QFX '
+                    'or QIF. Password-protected PDF and ZIP files work too, '
+                    'and you can share a statement attachment to Tilly.',
               ),
               step('2', 'Choose the file here and the wallet it belongs to.'),
               step(

@@ -43,6 +43,10 @@ dependencies:
   purchases_flutter: ^12.0.0
   supabase_flutter: ^2.18.3
   url_launcher: ^6.3.3
+  # Statement import: password-protected PDFs and ZIPs, and XLSX sheets.
+  pdfrx: 2.12.1
+  archive: ^4.7.1
+  xml: ^7.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

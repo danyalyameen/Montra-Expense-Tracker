@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:expense_tracker/app/app.dart';
 import 'package:expense_tracker/app/router/app_router.dart';
@@ -172,6 +174,18 @@ class FakeFileSharer implements FileSharer {
 
   @override
   Future<String?> pickText({required List<String> extensions}) async => picked;
+
+  @override
+  Future<({String name, Uint8List bytes})?> pickFile({
+    required List<String> extensions,
+  }) async {
+    final text = picked;
+    if (text == null) return null;
+    return (
+      name: 'statement.csv',
+      bytes: Uint8List.fromList(utf8.encode(text)),
+    );
+  }
 
   /// Receives each shared file; `null` ignores them.
   final List<({String fileName, String content, String mimeType})>? shared;

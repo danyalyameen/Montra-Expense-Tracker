@@ -21,6 +21,8 @@ import 'package:expense_tracker/features/autotrack/data/autotrack_store.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_runner.dart';
+import 'package:expense_tracker/features/import/data/pdfrx_text_reader.dart';
+import 'package:expense_tracker/features/import/domain/statement_reader.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -58,6 +60,7 @@ class App extends StatefulWidget {
     this.cloud = const CloudServices.none(),
     this.showLogoIntro = false,
     this.autoTrack = const UnsupportedAutoTrack(),
+    this.pdfText = const PdfrxTextReader(),
     super.key,
   });
 
@@ -76,6 +79,9 @@ class App extends StatefulWidget {
 
   /// Reads linked bank apps' payment notifications (Android).
   final AutoTrackPlatform autoTrack;
+
+  /// Reads PDF statements for import.
+  final PdfTextReader pdfText;
 
   /// The logo animation on a cold start (off in tests).
   final bool showLogoIntro;
@@ -163,6 +169,7 @@ class _AppState extends State<App> {
         RepositoryProvider.value(value: widget.settings),
         RepositoryProvider.value(value: widget.receipts),
         RepositoryProvider.value(value: widget.analytics),
+        RepositoryProvider<PdfTextReader>.value(value: widget.pdfText),
       ],
       child: MultiBlocProvider(
         providers: [

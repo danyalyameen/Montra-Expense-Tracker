@@ -121,11 +121,15 @@ class AppTextField extends StatelessWidget {
     this.keyboardType,
     this.textCapitalization = TextCapitalization.sentences,
     this.maxLength,
+    this.obscure = false,
     super.key,
   });
 
   final String hint;
   final ValueChanged<String> onChanged;
+
+  /// Hides what is typed (passwords).
+  final bool obscure;
   final String? initialValue;
   final String? error;
   final TextInputType? keyboardType;
@@ -146,6 +150,9 @@ class AppTextField extends StatelessWidget {
             keyboardType: keyboardType,
             textCapitalization: textCapitalization,
             maxLength: maxLength,
+            obscureText: obscure,
+            autocorrect: !obscure,
+            enableSuggestions: !obscure,
             style: context.textStyles.body,
             decoration: InputDecoration(
               hintText: hint,
