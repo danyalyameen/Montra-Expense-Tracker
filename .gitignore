@@ -50,6 +50,10 @@ app.*.map.json
 *.keystore
 /env/*.json
 !/env/*.example.json
+# Only publishable client keys live here (they ship inside the app), so
+# these two are committed. Never put a secret in them.
+!/env/dev.json
+!/env/prod.json
 google-services.json
 GoogleService-Info.plist
 .env

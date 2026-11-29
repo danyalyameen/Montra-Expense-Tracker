@@ -1,0 +1,9 @@
+{
+  "APP_ENV": "prod",
+  "SENTRY_DSN": "https://073436fc80669f987b40f751c5ed0d30@o4512516104716288.ingest.de.sentry.io/4512516127785040",
+  "POSTHOG_API_KEY": "phc_AFS37gHCiarJ6RQkiPQyyGDw2wFyrEzTCjRrWkzaS9xv",
+  "POSTHOG_HOST": "https://eu.i.posthog.com",
+  "SUPABASE_URL": "https://ucyyohfbhwhodyjwvaxv.supabase.co",
+  "SUPABASE_ANON_KEY": "sb_publishable_tiFK0_xmrCusuj-SDRZviw_rIcmuPx1",
+  "REVENUECAT_GOOGLE_API_KEY": ""
+}
