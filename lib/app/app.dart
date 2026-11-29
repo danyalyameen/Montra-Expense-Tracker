@@ -29,6 +29,7 @@ import 'package:expense_tracker/features/planning/presentation/planning_page.dar
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
+import 'package:expense_tracker/features/reminders/presentation/daily_review_cubit.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
@@ -93,9 +94,17 @@ class _AppState extends State<App> {
   void initState() {
     super.initState();
     // A tapped bill reminder opens the list of upcoming payments.
-    _reminderTaps = widget.reminderScheduler.taps.listen(
-      (_) => _router.go(AppRoutes.planSection(PlanningSection.recurring)),
-    );
+    _reminderTaps = widget.reminderScheduler.taps.listen((payload) {
+      if (payload == dailyReviewPayload) {
+        // Today's payments: those Tilly recorded first, else the list.
+        _router.go(AppRoutes.transactions);
+        if (_hasAutoTrackReview) {
+          unawaited(_router.push(AutoTrackPage.reviewRoute));
+        }
+      } else {
+        _router.go(AppRoutes.planSection(PlanningSection.recurring));
+      }
+    });
     unawaited(_setUpShortcuts());
     unawaited(widget.analytics.track(AnalyticsEvent.appOpened));
     // Screen views by route pattern ("/transaction/:id"), never with ids.
@@ -103,6 +112,10 @@ class _AppState extends State<App> {
   }
 
   String? _lastScreen;
+
+  /// Set by the auto-track provider once it exists.
+  bool Function() _autoTrackHasItems = () => false;
+  bool get _hasAutoTrackReview => _autoTrackHasItems();
 
   void _trackScreen() {
     // The top-most route, pushed ones included.
@@ -195,11 +208,17 @@ class _AppState extends State<App> {
           ),
           BlocProvider(
             lazy: false,
-            create: (_) => AutoTrackCubit(
-              platform: widget.autoTrack,
-              store: AutoTrackStore(widget.settings),
-              ledger: widget.ledgerRepository,
-            ),
+            create: (_) {
+              final cubit = AutoTrackCubit(
+                platform: widget.autoTrack,
+                store: AutoTrackStore(widget.settings),
+                ledger: widget.ledgerRepository,
+              );
+              _autoTrackHasItems = () =>
+                  cubit.state.review.isNotEmpty ||
+                  cubit.state.filled.isNotEmpty;
+              return cubit;
+            },
           ),
           BlocProvider(
             lazy: false, // keeps scheduled reminders current from launch
@@ -218,6 +237,15 @@ class _AppState extends State<App> {
               unawaited(cubit.detect());
               return cubit;
             },
+          ),
+          BlocProvider(
+            lazy: false,
+            create: (context) => DailyReviewCubit(
+              scheduler: widget.reminderScheduler,
+              settings: widget.settings,
+              ledger: context.read<LedgerCubit>(),
+              currency: () => context.read<CurrencyCubit>().state.currency,
+            ),
           ),
         ],
         child: RecurringAutoPost(

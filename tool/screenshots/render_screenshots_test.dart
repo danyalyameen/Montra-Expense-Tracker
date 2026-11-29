@@ -45,6 +45,9 @@ class _NoReminders implements ReminderScheduler {
   Future<void> replaceAll(List<PlannedReminder> reminders) async {}
 
   @override
+  Future<void> scheduleDailyReview(DateTime? at, {String body = ''}) async {}
+
+  @override
   Stream<String> get taps => const Stream.empty();
 }
 

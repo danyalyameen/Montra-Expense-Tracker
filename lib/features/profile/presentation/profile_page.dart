@@ -18,6 +18,7 @@ import 'package:expense_tracker/features/backup/presentation/backup_actions.dart
 import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
+import 'package:expense_tracker/features/reminders/presentation/daily_review_cubit.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
@@ -133,6 +134,38 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
+  Future<void> _setDailyReview(
+    BuildContext context, {
+    required bool enabled,
+  }) async {
+    final ok = await context.read<DailyReviewCubit>().setEnabled(
+      enabled: enabled,
+    );
+    if (ok || !context.mounted) return;
+    await showGlassSheet<void>(
+      context,
+      title: 'Notifications are off',
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'To get a daily review, allow notifications for this app in '
+            "your phone's Settings, then turn it on again.",
+            textAlign: TextAlign.center,
+            style: sheetContext.textStyles.subheadline,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          AppButton(
+            label: 'OK',
+            expanded: true,
+            onPressed: () => Navigator.of(sheetContext).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final config = context.read<AppConfig>();
@@ -218,6 +251,18 @@ class ProfilePage extends StatelessWidget {
                 trailing: Switch.adaptive(
                   value: enabled,
                   onChanged: (value) => _setReminders(context, enabled: value),
+                ),
+              ),
+            ),
+            BlocBuilder<DailyReviewCubit, bool>(
+              builder: (context, enabled) => GroupedRow(
+                icon: AppIcons.calendar,
+                title: 'Daily review',
+                subtitle:
+                    'An evening summary on days you spend or receive money',
+                trailing: Switch.adaptive(
+                  value: enabled,
+                  onChanged: (on) => _setDailyReview(context, enabled: on),
                 ),
               ),
             ),

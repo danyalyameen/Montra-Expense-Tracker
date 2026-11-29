@@ -15,10 +15,19 @@ abstract interface class ReminderScheduler {
   /// Replaces every pending reminder with [reminders].
   Future<void> replaceAll(List<PlannedReminder> reminders);
 
+  /// Schedules today's "review your day" notification at [at] (replacing
+  /// any earlier one), or cancels it when [at] is null.
+  Future<void> scheduleDailyReview(DateTime? at, {String body = ''});
+
   /// Fires when the user taps a reminder, including the one that opened
-  /// the app.
+  /// the app. The daily review's payload is [dailyReviewPayload].
   Stream<String> get taps;
 }
+
+const String dailyReviewPayload = 'daily_review';
+
+/// The daily review's notification id; bill reminders never use it.
+const int dailyReviewId = 0x7fff0001;
 
 /// [ReminderScheduler] backed by flutter_local_notifications.
 ///
@@ -94,7 +103,10 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   @override
   Future<void> replaceAll(List<PlannedReminder> reminders) async {
     await init();
-    await _plugin.cancelAllPendingNotifications();
+    // Every pending bill reminder, but not the daily review.
+    for (final pending in await _plugin.pendingNotificationRequests()) {
+      if (pending.id != dailyReviewId) await _plugin.cancel(id: pending.id);
+    }
     for (final reminder in reminders) {
       await _plugin.zonedSchedule(
         id: reminder.id,
@@ -109,5 +121,31 @@ final class LocalNotificationScheduler implements ReminderScheduler {
         payload: reminder.ruleId,
       );
     }
+  }
+
+  static const AndroidNotificationDetails _review = AndroidNotificationDetails(
+    'daily_review',
+    'Daily review',
+    channelDescription: 'In the evening on days you spent or received money',
+    category: AndroidNotificationCategory.reminder,
+  );
+
+  @override
+  Future<void> scheduleDailyReview(DateTime? at, {String body = ''}) async {
+    await init();
+    await _plugin.cancel(id: dailyReviewId);
+    if (at == null) return;
+    await _plugin.zonedSchedule(
+      id: dailyReviewId,
+      title: "Review today's spending",
+      body: body,
+      scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+      notificationDetails: const NotificationDetails(
+        android: _review,
+        iOS: DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: dailyReviewPayload,
+    );
   }
 }

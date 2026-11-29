@@ -98,7 +98,8 @@ void main() {
         initialLocation: AppRoutes.profile,
         deviceAuth: const FakeDeviceAuth(available: false),
       );
-      await tester.tap(find.byType(Switch).at(1)); // after Bill reminders
+      // Bill reminders, Daily review, then App lock.
+      await tester.tap(find.byType(Switch).at(2));
       await tester.pumpAndSettle();
       expect(find.text('Set a screen lock first'), findsOneWidget);
     });

@@ -209,6 +209,15 @@ class FakeReminderScheduler implements ReminderScheduler {
     scheduled = reminders;
   }
 
+  DateTime? dailyReviewAt;
+  String dailyReviewBody = '';
+
+  @override
+  Future<void> scheduleDailyReview(DateTime? at, {String body = ''}) async {
+    dailyReviewAt = at;
+    dailyReviewBody = body;
+  }
+
   @override
   Stream<String> get taps => tapController.stream;
 }

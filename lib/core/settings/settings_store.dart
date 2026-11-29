@@ -12,6 +12,10 @@ abstract final class SettingsKeys {
   static const String currency = 'currency';
   static const String privacyMode = 'privacy_mode';
   static const String billReminders = 'bill_reminders';
+
+  /// The evening "review today" notification; on unless set to 'false'.
+  static const String dailyReview = 'daily_review';
+  static const String dailyReviewLast = 'daily_review_last';
   static const String appLock = 'app_lock';
   static const String analytics = 'analytics';
   static const String syncCursor = 'sync_cursor';
