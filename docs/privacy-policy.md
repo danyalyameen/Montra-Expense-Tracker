@@ -1,0 +1,77 @@
+# Privacy policy (draft)
+
+> Draft for the app's public privacy page. Before publishing: fill in the
+> bracketed parts, have it reviewed for the countries you launch in, then
+> point `Brand.privacyUrl` (`lib/core/config/brand.dart`) and the Play
+> Console listing at the published page.
+
+**[App name]** · Last updated: [date]
+
+[App name] is a personal finance app. It works without an account, and on
+the free plan your financial data never leaves your phone.
+
+## What stays on your phone
+
+Everything you enter: wallets, transactions, categories, budgets,
+recurring payments, goals, debts, notes and receipt photos. It is stored
+in the app's private storage. We cannot see it. You can lock the app with
+your fingerprint, face or phone PIN.
+
+Backups and CSV exports are files you create and send wherever you choose
+(Files, Drive, email). We never receive them.
+
+## What we collect, and why
+
+| Data | When | Why | Shared with |
+|---|---|---|---|
+| Crash reports: error, app version, device model and OS version | When the app crashes or hits an error | To fix bugs | Sentry (processor) |
+| Anonymous usage: which screens and features are used, with a random ID. Never amounts, names, notes or emails | Unless you turn off Profile → Share anonymous usage | To improve the app | PostHog (processor) |
+| Purchase status: whether you have Pro and when it renews | When you buy or restore Pro | To give you Pro | Google Play, RevenueCat (processor) |
+| Email address | Only if you turn on cloud sync (Pro) | To sign you in with a one-time code | Supabase (processor), our email provider |
+| Your financial data and receipt photos | Only if you turn on cloud sync (Pro) | To keep your devices in sync and backed up | Supabase and Cloudflare R2 (processors) |
+
+We do not sell your data, show ads, or use your data for advertising. We do
+not connect to your bank. Payments are handled by Google Play; we never see
+your card details.
+
+## Cloud sync (Pro)
+
+When you turn on cloud sync, your data is sent over encrypted connections
+(HTTPS) to our database and stored there, encrypted at rest. Each account
+can only read its own data. Receipt photos are stored in a private storage
+bucket and are reachable only through short-lived links made for your
+account.
+
+## Keeping and deleting your data
+
+- **On your phone**: uninstalling the app deletes everything on it.
+- **In the cloud**: Profile → Cloud sync → Delete account deletes your
+  account, synced data and receipt photos straight away. Your phone keeps
+  its own copy.
+- Deleting the account does not cancel a Google Play subscription. Cancel
+  it in Google Play → Payments & subscriptions.
+- Crash reports are kept for [90] days and anonymous usage data for [12]
+  months.
+
+You can also ask us to delete or export your data at [support email].
+
+## Your rights
+
+Depending on where you live (for example under the GDPR or CCPA), you can
+ask to access, correct, export or delete your personal data, and object
+to its processing. Contact [support email]. You can also complain to your
+local data protection authority.
+
+## Children
+
+The app is not directed at children under 13 [or the age required in your
+country].
+
+## Changes
+
+If this policy changes, we will update the date above and, for important
+changes, tell you in the app.
+
+## Contact
+
+[Company or developer name], [address]. Email: [support email].

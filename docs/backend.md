@@ -1,0 +1,181 @@
+# Backend setup (Pro)
+
+The free plan needs none of this: everything stays on the phone. These
+services turn on Pro (payments, cloud sync, receipt photos in the cloud)
+and error and usage reporting. Each one is optional. The app hides or
+disables a feature whose key is missing, so a build with an empty
+`env/*.json` works offline.
+
+```
+App ──publishable keys only──▶ Supabase (Auth + Postgres with RLS)
+ │                                │
+ │                                ├─ Edge Functions (hold the real secrets)
+ │                                │    revenuecat-webhook, refresh-entitlement,
+ │                                │    receipt-url, delete-account
+ │                                └─▶ Cloudflare R2 (receipt photos, presigned URLs)
+ ├──▶ RevenueCat ──▶ Google Play Billing
+ ├──▶ Sentry (crashes, no personal data)
+ └──▶ PostHog (anonymous funnels, users can turn it off)
+```
+
+## Keys: where each one goes
+
+| Key | Where | Secret? |
+|---|---|---|
+| `SUPABASE_URL` | `env/prod.json` | No |
+| `SUPABASE_ANON_KEY` (the publishable key, `sb_publishable_…`) | `env/prod.json` | No, RLS protects data |
+| `REVENUECAT_GOOGLE_API_KEY` (public SDK key, `goog_…`) | `env/prod.json` | No |
+| `SENTRY_DSN` | `env/prod.json` | No |
+| `POSTHOG_API_KEY` (`phc_…`), `POSTHOG_HOST` | `env/prod.json` | No |
+| `REVENUECAT_WEBHOOK_SECRET` | Supabase secrets | **Yes** |
+| `REVENUECAT_SECRET_API_KEY` (`sk_…`) | Supabase secrets | **Yes** |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Supabase secrets | **Yes** |
+| Supabase service role key | Never copied anywhere: Edge Functions get it automatically | **Yes** |
+
+`env/*.json` is git-ignored. Do not put a secret in it: everything in it
+ships inside the app.
+
+## 1. Supabase
+
+1. Create a project (choose the region closest to most users).
+2. **Project Settings → API**: copy the URL and the publishable key into
+   `env/prod.json`.
+3. **Authentication → Sign In / Providers → Email**: enabled. Email OTP
+   length: 6.
+4. **Authentication → Emails → Templates → Magic Link**: the app signs in
+   with a code, not a link, so the email must show the code. Replace the
+   body with:
+
+   ```html
+   <h2>Your sign-in code</h2>
+   <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
+   <p>It expires in one hour. If you did not ask for it, ignore this email.</p>
+   ```
+
+5. **Authentication → Emails → SMTP Settings**: set up your own SMTP
+   (Resend, Postmark, Amazon SES...). Supabase's built-in sender is only
+   for testing and allows a few emails an hour.
+6. Apply the database schema and deploy the functions from your own
+   terminal with the Supabase CLI:
+
+   ```bash
+   supabase login
+   supabase link --project-ref <your-project-ref>
+   supabase db push
+   ```
+
+   The migrations create `entitlements`, `revenuecat_events` and
+   `sync_records`, all with Row Level Security: each user reads only their
+   own rows, and only Pro users can write.
+
+## 2. Cloudflare R2 (receipt photos)
+
+1. **R2 → Create bucket**, for example `receipts`. Keep public access
+   **off**: the app only uses short-lived presigned links.
+2. **R2 → Manage API tokens → Create API token**: permission *Object Read
+   & Write*, limited to that bucket. Note the access key ID, secret access
+   key and your account ID.
+3. No CORS rule is needed; only the mobile app uploads.
+
+Photos are stored as `<user id>/<transaction id>.jpg`, so a user can only
+ever reach their own folder, and deleting the account deletes the folder.
+
+## 3. RevenueCat and Google Play
+
+1. In Play Console, create the app and two subscriptions:
+   `pro_monthly` ($4.99, monthly) and `pro_yearly` ($49.99, yearly).
+   Play shows local prices; RevenueCat passes them to the paywall.
+2. In RevenueCat, add the Play app (with its service account credentials)
+   and import both products.
+3. **Entitlements**: create `pro` and attach both products.
+4. **Offerings**: in the *current* offering, add the monthly product as
+   the **Monthly** package and the yearly product as the **Annual**
+   package. The paywall reads exactly these two.
+5. Copy the **public** Google SDK key (`goog_…`) to
+   `REVENUECAT_GOOGLE_API_KEY` in `env/prod.json`.
+6. Create a **secret API key** (v1, `sk_…`) for the server.
+7. Make a long random webhook secret, for example `openssl rand -hex 32`.
+8. **Integrations → Webhooks**: URL
+   `https://<your-project-ref>.supabase.co/functions/v1/revenuecat-webhook`,
+   Authorization header `Bearer <the webhook secret>`.
+
+After sign-in the app calls `Purchases.logIn(<Supabase user id>)`, so Pro
+follows the account to every phone signed in to it. A purchase made before
+signing in moves to the account when the user signs in.
+
+## 4. Secrets and Edge Functions
+
+Run these in your own terminal (never paste the values into chat, issues
+or commits):
+
+```bash
+supabase secrets set \
+  REVENUECAT_WEBHOOK_SECRET=... \
+  REVENUECAT_SECRET_API_KEY=... \
+  R2_ACCOUNT_ID=... \
+  R2_ACCESS_KEY_ID=... \
+  R2_SECRET_ACCESS_KEY=... \
+  R2_BUCKET=receipts
+```
+
+```bash
+supabase functions deploy revenuecat-webhook --no-verify-jwt
+```
+
+```bash
+supabase functions deploy refresh-entitlement receipt-url delete-account
+```
+
+`revenuecat-webhook` checks the Authorization header itself (RevenueCat
+does not send a Supabase token). The other three require a signed-in user.
+
+| Function | What it does |
+|---|---|
+| `revenuecat-webhook` | Records each purchase, renewal, cancellation and expiry. Duplicate and out-of-order events are ignored. |
+| `refresh-entitlement` | Asks RevenueCat directly, right after a purchase, so sync works before the webhook arrives. |
+| `receipt-url` | Gives a 5-minute upload or download link for one photo in the user's own folder. Uploading needs Pro. |
+| `delete-account` | Deletes the user's photos, synced records, entitlement and login. |
+
+## 5. Sentry and PostHog
+
+- **Sentry**: create a Flutter project and copy its DSN to `SENTRY_DSN`.
+  The app sends no personal data, screenshots or view hierarchy.
+- **PostHog**: copy the project API key to `POSTHOG_API_KEY` and set
+  `POSTHOG_HOST` to `https://us.i.posthog.com` or `https://eu.i.posthog.com`.
+  Events never contain amounts, names, notes or emails. There are no
+  person profiles and no session replay. Users can turn it off in
+  Profile → Share anonymous usage.
+
+Funnels to build in PostHog: `app_opened → first_transaction_added`,
+`paywall_viewed → purchase_started → purchase_completed`,
+`sign_in_started → sign_in_completed → sync_completed`.
+
+## 6. Check it end to end
+
+With `env/prod.json` filled in, on a phone whose Google account is a
+**license tester** in Play Console:
+
+1. Profile → Get Pro → buy monthly. The test card charges nothing.
+2. Profile → Cloud sync → Turn on → the email arrives with a 6-digit code.
+3. Add an expense with a receipt photo, wait a few seconds, then check
+   `sync_records` in the Supabase table editor and the photo in R2.
+4. Sign in on a second phone with the same email: the data and photo
+   appear.
+5. Edit on both phones while one is offline, then reconnect: the newer
+   edit wins on both.
+6. Profile → Delete account: the rows and the R2 folder are gone, and the
+   phone keeps its data.
+
+## Tests that run without any of this
+
+```bash
+node --experimental-strip-types --test 'supabase/tests/*.test.ts'
+```
+
+```bash
+bash supabase/tests/sql/run.sh
+```
+
+The first tests the webhook and function logic. The second runs the
+migrations on a local PostgreSQL 16 and checks RLS, Pro-only writes,
+newest-wins and the webhook's ordering. CI runs both on every push.

@@ -4,6 +4,9 @@
          turns reminders on. No exact-alarm permission: reminders may arrive
          a few minutes late, which is fine for bills. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Pro sync, purchases, crash reports. Flutter adds this only to debug
+         builds, so release builds need it here. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"

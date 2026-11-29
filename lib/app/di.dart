@@ -22,6 +22,7 @@ import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:expense_tracker/features/sync/domain/receipt_sync.dart';
 import 'package:expense_tracker/features/sync/domain/sync_engine.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -64,9 +65,11 @@ Future<void> configureDependencies(AppConfig config) async {
     }),
   );
 
-  // Pro is sold through the store via RevenueCat, when its key is set.
+  // Pro is sold through Google Play via RevenueCat, when its key is set.
+  // The App Store needs its own key, added with the iOS launch.
   Subscriptions subscriptions = const UnavailableSubscriptions();
-  if (config.revenueCatGoogleApiKey.isNotEmpty) {
+  if (config.revenueCatGoogleApiKey.isNotEmpty &&
+      defaultTargetPlatform == TargetPlatform.android) {
     subscriptions = RevenueCatSubscriptions(config.revenueCatGoogleApiKey);
     unawaited(
       subscriptions.init().catchError((Object error, StackTrace stackTrace) {
