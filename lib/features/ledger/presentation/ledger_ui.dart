@@ -33,6 +33,11 @@ extension TransactionTypeUi on TransactionType {
   };
 }
 
+extension CategoryUi on Category {
+  /// The color to draw this category in: the user's own, or the preset.
+  Color get tint => argb != null ? Color(argb!) : color.value;
+}
+
 extension CategoryColorUi on CategoryColor {
   /// Mid-tone colors that read well on both light and dark glass.
   Color get value => switch (this) {

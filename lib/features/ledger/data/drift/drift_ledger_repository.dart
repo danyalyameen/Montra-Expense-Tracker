@@ -110,6 +110,8 @@ final class DriftLedgerRepository implements LedgerRepository {
               type: r.type,
               iconKey: r.iconKey,
               color: r.color,
+              parentId: r.parentId,
+              argb: r.argb,
             ),
         ],
         transactions: [
@@ -256,12 +258,46 @@ final class DriftLedgerRepository implements LedgerRepository {
           type: c.type,
           iconKey: c.iconKey,
           color: c.color,
+          parentId: Value(c.parentId),
+          argb: Value(c.argb),
         ),
       );
 
   @override
-  Future<void> deleteCategory(String id) => _write(
-    () => (_db.delete(_db.categories)..where((r) => r.id.equals(id))).go(),
+  Future<void> deleteCategories(Set<String> ids, {String? moveTo}) => _write(
+    () => _db.transaction(() async {
+      final from = ids.toList();
+      await (_db.update(_db.transactions)
+            ..where((r) => r.categoryId.isIn(from)))
+          .write(TransactionsCompanion(categoryId: Value(moveTo)));
+      await (_db.update(_db.recurringRules)
+            ..where((r) => r.categoryId.isIn(from)))
+          .write(RecurringRulesCompanion(categoryId: Value(moveTo)));
+      // A budget moves too, unless the target already has one that month.
+      final moving = await (_db.select(
+        _db.budgets,
+      )..where((r) => r.categoryId.isIn(from))).get();
+      for (final budget in moving) {
+        final clash =
+            moveTo != null &&
+            await (_db.select(_db.budgets)..where(
+                      (r) =>
+                          r.categoryId.equals(moveTo) &
+                          r.month.equals(budget.month),
+                    ))
+                    .getSingleOrNull() !=
+                null;
+        if (moveTo == null || clash) {
+          await (_db.delete(
+            _db.budgets,
+          )..where((r) => r.id.equals(budget.id))).go();
+        } else {
+          await (_db.update(_db.budgets)..where((r) => r.id.equals(budget.id)))
+              .write(BudgetsCompanion(categoryId: Value(moveTo)));
+        }
+      }
+      await (_db.delete(_db.categories)..where((r) => r.id.isIn(from))).go();
+    }),
   );
 
   @override

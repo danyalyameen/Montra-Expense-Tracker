@@ -64,6 +64,8 @@ abstract final class BackupCodec {
             'type': c.type.name,
             'iconKey': c.iconKey,
             'color': c.color.name,
+            'parentId': c.parentId,
+            'argb': c.argb,
           },
       ],
       'transactions': [
@@ -200,6 +202,8 @@ abstract final class BackupCodec {
                 type: r.enumValue(TransactionType.values, m, 'type'),
                 iconKey: r.string(m, 'iconKey'),
                 color: r.enumValue(CategoryColor.values, m, 'color'),
+                parentId: m['parentId'] as String?,
+                argb: m['argb'] as int?,
               ),
           ],
           transactions: [

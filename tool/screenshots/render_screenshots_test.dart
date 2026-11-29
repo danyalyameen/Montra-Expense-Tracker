@@ -14,6 +14,7 @@ import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
@@ -189,7 +190,9 @@ void main() {
     await tester.tap(find.text('Category'));
     await tester.pumpAndSettle();
     await _capture(tester, key, '04_category_picker');
-    await tester.tap(find.bySemanticsLabel('Food & Drinks'));
+    await tester.tap(find.bySemanticsLabel(RegExp('^Food & Drinks, ')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Groceries'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Lunch with team');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -221,12 +224,29 @@ void main() {
     key = await _pumpApp(tester, size: phone, location: AppRoutes.categories);
     await tester.tap(find.bySemanticsLabel('New category'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Chai');
-    await tester.tap(find.bySemanticsLabel('Icon coffee'));
-    await tester.tap(find.bySemanticsLabel('amber'));
+    await tester.enterText(find.byType(TextField), 'Fitness');
+    await tester.tap(find.bySemanticsLabel('Icon fitness'));
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await _capture(tester, key, '18_new_category');
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Color, #')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Hex'), '#CCE0457B');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '20_color_picker');
+
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.addTransaction(TransactionType.expense),
+    );
+    await tester.tap(find.text('Category'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(RegExp('^Food & Drinks, ')));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '21_subcategory_picker');
 
     key = await _pumpApp(
       tester,

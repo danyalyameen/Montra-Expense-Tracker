@@ -189,8 +189,7 @@ class _CategoryDonutState extends State<CategoryDonut> {
     final styles = context.textStyles;
     final slices = widget.categories;
 
-    Color colorOf(CategoryShare s) =>
-        s.category?.color.value ?? colors.labelTertiary;
+    Color colorOf(CategoryShare s) => s.category?.tint ?? colors.labelTertiary;
 
     return Column(
       children: [

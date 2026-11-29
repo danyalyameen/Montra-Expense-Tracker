@@ -69,11 +69,11 @@ final class ReportData {
         }(),
     ];
 
-    // Spending by category, largest first.
+    // Spending by main category (subcategories roll up), largest first.
     final byCategory = <String?, int>{};
     for (final t in expenses) {
-      byCategory[t.categoryId] =
-          (byCategory[t.categoryId] ?? 0) + t.amount.minorUnits;
+      final id = ledger.mainCategoryOf(t.categoryId)?.id ?? t.categoryId;
+      byCategory[id] = (byCategory[id] ?? 0) + t.amount.minorUnits;
     }
     final total = totals.expense.minorUnits;
     final categories = [

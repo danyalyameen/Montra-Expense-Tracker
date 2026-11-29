@@ -201,6 +201,16 @@ void main() {
                 auto_post INTEGER NOT NULL DEFAULT 0, ends_on INTEGER)
             ''')
             ..execute('''
+              CREATE TABLE categories (
+                id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL,
+                type TEXT NOT NULL, icon_key TEXT NOT NULL,
+                color TEXT NOT NULL)
+            ''')
+            ..execute(
+              "INSERT INTO categories VALUES ('food', 'Food', 'expense', "
+              "'food', 'amber')",
+            )
+            ..execute('''
               CREATE TABLE transactions (
                 id TEXT NOT NULL PRIMARY KEY, type TEXT NOT NULL,
                 amount_minor INTEGER NOT NULL, currency TEXT NOT NULL,
@@ -238,6 +248,9 @@ void main() {
         'price_changed_on',
       ]),
     );
+    final food = await old.select(old.categories).getSingle();
+    expect(food.parentId, isNull);
+    expect(food.argb, isNull);
     final lunch = await old.select(old.transactions).getSingle();
     expect(lunch.note, 'Lunch');
     expect(lunch.receiptPath, isNull);

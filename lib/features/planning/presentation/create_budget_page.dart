@@ -213,10 +213,11 @@ class _CreateBudgetPageState extends State<CreateBudgetPage> {
                                 onTap: () async {
                                   final id = await showCategoryPicker(
                                     context,
-                                    categories: ledger.categoriesFor(
+                                    categories: ledger.topCategoriesFor(
                                       TransactionType.expense,
                                     ),
                                     selectedId: _categoryId,
+                                    subcategories: false,
                                   );
                                   if (id != null) {
                                     setState(() => _categoryId = id);

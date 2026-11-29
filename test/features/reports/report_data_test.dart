@@ -182,6 +182,42 @@ void main() {
     expect(f.upcomingBills, d(40));
   });
 
+  test('subcategory spending counts under its main category', () {
+    final withSub = LedgerState(
+      ready: true,
+      snapshot: ledger.snapshot.copyWith(
+        categories: [
+          ...ledger.snapshot.categories,
+          const Category(
+            id: 'groceries',
+            name: 'Groceries',
+            type: TransactionType.expense,
+            iconKey: 'groceries',
+            color: CategoryColor.amber,
+            parentId: 'food',
+          ),
+        ],
+        transactions: [
+          ...ledger.snapshot.transactions,
+          tx(
+            'g1',
+            TransactionType.expense,
+            100,
+            DateTime(2026, 11, 6),
+            category: 'groceries',
+          ),
+        ],
+      ),
+    );
+    final r = ReportData.compute(withSub, month: now, currency: usd, now: now);
+    expect(r.categories.first.category?.id, 'food');
+    expect(r.categories.first.amount, d(500)); // 300 + 100 + 100
+    expect(
+      r.categories.map((c) => c.category?.id),
+      isNot(contains('groceries')),
+    );
+  });
+
   test('past months have no forecast', () {
     final october = ReportData.compute(
       ledger,

@@ -19,7 +19,11 @@ abstract interface class LedgerRepository {
 
   Future<void> saveWallet(Wallet wallet);
   Future<void> saveCategory(Category category);
-  Future<void> deleteCategory(String id);
+
+  /// Deletes [ids] in one go. Everything that used them (transactions,
+  /// recurring payments, budgets) moves to [moveTo]; budgets that would
+  /// clash with one already there are dropped.
+  Future<void> deleteCategories(Set<String> ids, {String? moveTo});
 
   Future<void> saveBudget(Budget budget);
   Future<void> deleteBudget(String id);

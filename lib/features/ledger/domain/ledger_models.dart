@@ -25,6 +25,8 @@ final class Category extends Equatable {
     required this.type,
     required this.iconKey,
     required this.color,
+    this.parentId,
+    this.argb,
   }) : assert(type != TransactionType.transfer, 'Transfers have no category.');
 
   final String id;
@@ -35,10 +37,37 @@ final class Category extends Equatable {
 
   /// Stable key mapped to an icon by `AppIcons.category`.
   final String iconKey;
+
+  /// One of the app's colors; used unless [argb] is set.
   final CategoryColor color;
 
+  /// The main category this is a subcategory of ("Groceries" under
+  /// "Food & Drinks"); `null` for a main category. One level only.
+  final String? parentId;
+
+  /// A color the user picked themselves (alpha included), as 0xAARRGGBB.
+  final int? argb;
+
+  bool get isSubcategory => parentId != null;
+
+  Category copyWith({
+    String? name,
+    String? iconKey,
+    CategoryColor? color,
+    int? Function()? argb,
+    String? Function()? parentId,
+  }) => Category(
+    id: id,
+    name: name ?? this.name,
+    type: type,
+    iconKey: iconKey ?? this.iconKey,
+    color: color ?? this.color,
+    parentId: parentId != null ? parentId() : this.parentId,
+    argb: argb != null ? argb() : this.argb,
+  );
+
   @override
-  List<Object> get props => [id, name, type, iconKey, color];
+  List<Object?> get props => [id, name, type, iconKey, color, parentId, argb];
 }
 
 enum WalletType { cash, bank, card }
@@ -248,6 +277,24 @@ final class RecurringRule extends Equatable {
     priceChangedOn: priceChangedOn != null
         ? priceChangedOn()
         : this.priceChangedOn,
+  );
+
+  /// The same rule filed under [categoryId].
+  RecurringRule withCategory(String? categoryId) => RecurringRule(
+    id: id,
+    name: name,
+    type: type,
+    amount: amount,
+    walletId: walletId,
+    categoryId: categoryId,
+    frequency: frequency,
+    interval: interval,
+    nextDue: nextDue,
+    autoPost: autoPost,
+    endsOn: endsOn,
+    trialEndsOn: trialEndsOn,
+    previousAmount: previousAmount,
+    priceChangedOn: priceChangedOn,
   );
 
   static DateTime _addMonths(DateTime from, int months, int preferredDay) {

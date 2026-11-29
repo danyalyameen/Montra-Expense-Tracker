@@ -22,7 +22,7 @@ class CategoryTile extends StatelessWidget {
   factory CategoryTile.forCategory(Category category, {double size = 46}) =>
       CategoryTile(
         icon: AppIcons.category(category.iconKey),
-        color: category.color.value,
+        color: category.tint,
         size: size,
       );
 

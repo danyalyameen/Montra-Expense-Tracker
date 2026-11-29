@@ -332,7 +332,7 @@ class _FormSheet extends StatelessWidget {
                   onTap: () async {
                     final id = await showCategoryPicker(
                       context,
-                      categories: ledger.categoriesFor(state.type),
+                      categories: ledger.topCategoriesFor(state.type),
                       selectedId: state.categoryId,
                       type: state.type,
                     );

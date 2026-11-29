@@ -707,7 +707,7 @@ class _RecurringFormState extends State<_RecurringForm> {
             onTap: () async {
               final id = await showCategoryPicker(
                 context,
-                categories: ledger.categoriesFor(_type),
+                categories: ledger.topCategoriesFor(_type),
                 selectedId: _categoryId,
                 type: _type,
               );

@@ -59,6 +59,38 @@ final class LedgerState extends Equatable {
       if (category.type == type) category,
   ];
 
+  /// Main categories of [type], without subcategories.
+  List<Category> topCategoriesFor(TransactionType type) => [
+    for (final category in snapshot.categories)
+      if (category.type == type && category.parentId == null) category,
+  ];
+
+  List<Category> subcategoriesOf(String id) => [
+    for (final category in snapshot.categories)
+      if (category.parentId == id) category,
+  ];
+
+  /// [id] and its subcategories.
+  Set<String> categoryFamily(String id) => {
+    id,
+    for (final sub in subcategoriesOf(id)) sub.id,
+  };
+
+  /// The main category [id] belongs to: its parent, or itself.
+  Category? mainCategoryOf(String? id) {
+    final category = categoryById(id);
+    if (category?.parentId == null) return category;
+    return categoryById(category!.parentId) ?? category;
+  }
+
+  /// "Food & Drinks › Groceries", or just the name of a main category.
+  String categoryPath(String? id) {
+    final category = categoryById(id);
+    if (category == null) return '';
+    final parent = categoryById(category.parentId);
+    return parent == null ? category.name : '${parent.name} › ${category.name}';
+  }
+
   /// How many transactions, budgets and recurring payments use [id].
   int categoryUses(String id) =>
       snapshot.transactions.where((t) => t.categoryId == id).length +
@@ -151,12 +183,14 @@ final class LedgerState extends Equatable {
     return (income: Money(income, currency), expense: Money(expense, currency));
   }
 
-  /// How much was spent in [categoryId] during [month].
+  /// How much was spent in [categoryId] and its subcategories during
+  /// [month].
   Money spentInCategory(String categoryId, DateTime month, Currency currency) {
+    final family = categoryFamily(categoryId);
     var total = 0;
     for (final t in transactionsInMonth(month)) {
       if (t.type == TransactionType.expense &&
-          t.categoryId == categoryId &&
+          family.contains(t.categoryId) &&
           t.amount.currency == currency) {
         total += t.amount.minorUnits;
       }
@@ -452,16 +486,34 @@ class LedgerCubit extends Cubit<LedgerState> {
   static String recurringOccurrenceId(RecurringRule rule, DateTime due) =>
       '${rule.id}@${due.year}-${due.month}-${due.day}';
 
-  /// Saves [rule]. A new amount on an existing rule is remembered as a
-  /// price change, so quiet subscription price rises get noticed.
-  Future<void> saveCategory(Category category) =>
-      _repository.saveCategory(category);
+  /// Saves [category]. A main category's subcategories take on its color.
+  Future<void> saveCategory(Category category) async {
+    await _repository.saveCategory(category);
+    if (category.isSubcategory) return;
+    for (final sub in state.subcategoriesOf(category.id)) {
+      if (sub.color != category.color || sub.argb != category.argb) {
+        await _repository.saveCategory(
+          sub.copyWith(color: category.color, argb: () => category.argb),
+        );
+      }
+    }
+  }
 
-  /// Deletes an unused category. Returns `false`, deleting nothing, if
-  /// anything still uses it.
-  Future<bool> deleteCategory(String id) async {
-    if (state.categoryUses(id) > 0) return false;
-    await _repository.deleteCategory(id);
+  /// Deletes [id] with its subcategories. Whatever used them moves to
+  /// [moveTo]. Returns `false`, deleting nothing, when something uses them
+  /// and there is nowhere to move it, or when it is the last main category
+  /// of its kind.
+  Future<bool> deleteCategory(String id, {String? moveTo}) async {
+    final category = state.categoryById(id);
+    if (category == null) return false;
+    final family = state.categoryFamily(id);
+    final used = family.any((c) => state.categoryUses(c) > 0);
+    if ((used && moveTo == null) || family.contains(moveTo)) return false;
+    if (!category.isSubcategory &&
+        state.topCategoriesFor(category.type).length <= 1) {
+      return false;
+    }
+    await _repository.deleteCategories(family, moveTo: moveTo);
     return true;
   }
 
@@ -469,6 +521,8 @@ class LedgerCubit extends Cubit<LedgerState> {
   Future<void> replaceAll(LedgerSnapshot snapshot) =>
       _repository.replaceAll(snapshot);
 
+  /// Saves [rule]. A new amount on an existing rule is remembered as a
+  /// price change, so quiet subscription price rises get noticed.
   Future<void> saveRecurring(RecurringRule rule, {DateTime? now}) {
     final existing = state.snapshot.recurring
         .where((r) => r.id == rule.id)

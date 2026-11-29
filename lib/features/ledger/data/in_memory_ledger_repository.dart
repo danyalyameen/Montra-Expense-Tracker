@@ -44,11 +44,50 @@ final class InMemoryLedgerRepository implements LedgerRepository {
   Future<void> replaceAll(LedgerSnapshot snapshot) async => _emit(snapshot);
 
   @override
-  Future<void> deleteCategory(String id) async => _emit(
-    _snapshot.copyWith(
-      categories: _without(_snapshot.categories, (c) => c.id == id),
-    ),
-  );
+  Future<void> deleteCategories(Set<String> ids, {String? moveTo}) async {
+    final s = _snapshot;
+    bool clash(Budget b) =>
+        moveTo != null &&
+        s.budgets.any((o) => o.categoryId == moveTo && o.month == b.month);
+    _emit(
+      s.copyWith(
+        categories: _without(s.categories, (c) => ids.contains(c.id)),
+        transactions: [
+          for (final t in s.transactions)
+            ids.contains(t.categoryId)
+                ? LedgerTransaction(
+                    id: t.id,
+                    type: t.type,
+                    amount: t.amount,
+                    walletId: t.walletId,
+                    toWalletId: t.toWalletId,
+                    categoryId: moveTo,
+                    note: t.note,
+                    occurredAt: t.occurredAt,
+                    receiptPath: t.receiptPath,
+                  )
+                : t,
+        ],
+        recurring: [
+          for (final r in s.recurring)
+            ids.contains(r.categoryId) ? r.withCategory(moveTo) : r,
+        ],
+        budgets: [
+          for (final b in s.budgets)
+            if (!ids.contains(b.categoryId))
+              b
+            else if (moveTo != null && !clash(b))
+              Budget(
+                id: b.id,
+                categoryId: moveTo,
+                limit: b.limit,
+                month: b.month,
+                alertPercent: b.alertPercent,
+              ),
+        ],
+      ),
+    );
+  }
 
   @override
   Future<void> saveTransaction(LedgerTransaction t) async => _emit(

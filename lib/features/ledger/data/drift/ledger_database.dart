@@ -27,6 +27,9 @@ class Categories extends Table {
   TextColumn get type => textEnum<TransactionType>()();
   TextColumn get iconKey => text()();
   TextColumn get color => textEnum<CategoryColor>()();
+  // Added in schema 4.
+  TextColumn get parentId => text().nullable()();
+  IntColumn get argb => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -170,7 +173,7 @@ class LedgerDatabase extends _$LedgerDatabase {
 
   /// Bump on every schema change and add a step to [migration].
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -199,6 +202,11 @@ class LedgerDatabase extends _$LedgerDatabase {
       if (from < 3) {
         // Receipt photos on transactions.
         await m.addColumn(transactions, transactions.receiptPath);
+      }
+      if (from < 4) {
+        // Subcategories and custom colors.
+        await m.addColumn(categories, categories.parentId);
+        await m.addColumn(categories, categories.argb);
       }
     },
   );

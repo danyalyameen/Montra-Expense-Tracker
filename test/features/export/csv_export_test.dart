@@ -59,11 +59,12 @@ void main() {
     final rows = lines(csv);
     expect(
       rows.first,
-      'Date,Type,Category,Wallet,To wallet,Amount,Currency,Description',
+      'Date,Type,Category,Subcategory,Wallet,To wallet,Amount,Currency,'
+      'Description',
     );
-    expect(rows[1], '2025-12-31 23:59,Transfer,,Bank,Cash,200,USD,');
-    expect(rows[3], startsWith('2026-11-01 09:00,Income,Salary,Bank,,3000,'));
-    expect(rows[4], contains(',Expense,Food & Drinks,Cash,,-45,USD,'));
+    expect(rows[1], '2025-12-31 23:59,Transfer,,,Bank,Cash,200,USD,');
+    expect(rows[3], startsWith('2026-11-01 09:00,Income,Salary,,Bank,,3000,'));
+    expect(rows[4], contains(',Expense,Food & Drinks,,Cash,,-45,USD,'));
   });
 
   test('quotes commas, quotes and newlines, and defuses formulas', () {

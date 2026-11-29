@@ -427,8 +427,36 @@ class $CategoriesTable extends Categories
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<CategoryColor>($CategoriesTable.$convertercolor);
+  static const VerificationMeta _parentIdMeta = const VerificationMeta(
+    'parentId',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name, type, iconKey, color];
+  late final GeneratedColumn<String> parentId = GeneratedColumn<String>(
+    'parent_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _argbMeta = const VerificationMeta('argb');
+  @override
+  late final GeneratedColumn<int> argb = GeneratedColumn<int>(
+    'argb',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    type,
+    iconKey,
+    color,
+    parentId,
+    argb,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -461,6 +489,18 @@ class $CategoriesTable extends Categories
       );
     } else if (isInserting) {
       context.missing(_iconKeyMeta);
+    }
+    if (data.containsKey('parent_id')) {
+      context.handle(
+        _parentIdMeta,
+        parentId.isAcceptableOrUnknown(data['parent_id']!, _parentIdMeta),
+      );
+    }
+    if (data.containsKey('argb')) {
+      context.handle(
+        _argbMeta,
+        argb.isAcceptableOrUnknown(data['argb']!, _argbMeta),
+      );
     }
     return context;
   }
@@ -495,6 +535,14 @@ class $CategoriesTable extends Categories
           data['${effectivePrefix}color'],
         )!,
       ),
+      parentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_id'],
+      ),
+      argb: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}argb'],
+      ),
     );
   }
 
@@ -515,12 +563,16 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
   final TransactionType type;
   final String iconKey;
   final CategoryColor color;
+  final String? parentId;
+  final int? argb;
   const CategoryRow({
     required this.id,
     required this.name,
     required this.type,
     required this.iconKey,
     required this.color,
+    this.parentId,
+    this.argb,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -538,6 +590,12 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
         $CategoriesTable.$convertercolor.toSql(color),
       );
     }
+    if (!nullToAbsent || parentId != null) {
+      map['parent_id'] = Variable<String>(parentId);
+    }
+    if (!nullToAbsent || argb != null) {
+      map['argb'] = Variable<int>(argb);
+    }
     return map;
   }
 
@@ -548,6 +606,10 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       type: Value(type),
       iconKey: Value(iconKey),
       color: Value(color),
+      parentId: parentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentId),
+      argb: argb == null && nullToAbsent ? const Value.absent() : Value(argb),
     );
   }
 
@@ -566,6 +628,8 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       color: $CategoriesTable.$convertercolor.fromJson(
         serializer.fromJson<String>(json['color']),
       ),
+      parentId: serializer.fromJson<String?>(json['parentId']),
+      argb: serializer.fromJson<int?>(json['argb']),
     );
   }
   @override
@@ -581,6 +645,8 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       'color': serializer.toJson<String>(
         $CategoriesTable.$convertercolor.toJson(color),
       ),
+      'parentId': serializer.toJson<String?>(parentId),
+      'argb': serializer.toJson<int?>(argb),
     };
   }
 
@@ -590,12 +656,16 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
     TransactionType? type,
     String? iconKey,
     CategoryColor? color,
+    Value<String?> parentId = const Value.absent(),
+    Value<int?> argb = const Value.absent(),
   }) => CategoryRow(
     id: id ?? this.id,
     name: name ?? this.name,
     type: type ?? this.type,
     iconKey: iconKey ?? this.iconKey,
     color: color ?? this.color,
+    parentId: parentId.present ? parentId.value : this.parentId,
+    argb: argb.present ? argb.value : this.argb,
   );
   CategoryRow copyWithCompanion(CategoriesCompanion data) {
     return CategoryRow(
@@ -604,6 +674,8 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       type: data.type.present ? data.type.value : this.type,
       iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
       color: data.color.present ? data.color.value : this.color,
+      parentId: data.parentId.present ? data.parentId.value : this.parentId,
+      argb: data.argb.present ? data.argb.value : this.argb,
     );
   }
 
@@ -614,13 +686,16 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
           ..write('name: $name, ')
           ..write('type: $type, ')
           ..write('iconKey: $iconKey, ')
-          ..write('color: $color')
+          ..write('color: $color, ')
+          ..write('parentId: $parentId, ')
+          ..write('argb: $argb')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, type, iconKey, color);
+  int get hashCode =>
+      Object.hash(id, name, type, iconKey, color, parentId, argb);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -629,7 +704,9 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
           other.name == this.name &&
           other.type == this.type &&
           other.iconKey == this.iconKey &&
-          other.color == this.color);
+          other.color == this.color &&
+          other.parentId == this.parentId &&
+          other.argb == this.argb);
 }
 
 class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
@@ -638,6 +715,8 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
   final Value<TransactionType> type;
   final Value<String> iconKey;
   final Value<CategoryColor> color;
+  final Value<String?> parentId;
+  final Value<int?> argb;
   final Value<int> rowid;
   const CategoriesCompanion({
     this.id = const Value.absent(),
@@ -645,6 +724,8 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
     this.type = const Value.absent(),
     this.iconKey = const Value.absent(),
     this.color = const Value.absent(),
+    this.parentId = const Value.absent(),
+    this.argb = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CategoriesCompanion.insert({
@@ -653,6 +734,8 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
     required TransactionType type,
     required String iconKey,
     required CategoryColor color,
+    this.parentId = const Value.absent(),
+    this.argb = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -665,6 +748,8 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
     Expression<String>? type,
     Expression<String>? iconKey,
     Expression<String>? color,
+    Expression<String>? parentId,
+    Expression<int>? argb,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -673,6 +758,8 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
       if (type != null) 'type': type,
       if (iconKey != null) 'icon_key': iconKey,
       if (color != null) 'color': color,
+      if (parentId != null) 'parent_id': parentId,
+      if (argb != null) 'argb': argb,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -683,6 +770,8 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
     Value<TransactionType>? type,
     Value<String>? iconKey,
     Value<CategoryColor>? color,
+    Value<String?>? parentId,
+    Value<int?>? argb,
     Value<int>? rowid,
   }) {
     return CategoriesCompanion(
@@ -691,6 +780,8 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
       type: type ?? this.type,
       iconKey: iconKey ?? this.iconKey,
       color: color ?? this.color,
+      parentId: parentId ?? this.parentId,
+      argb: argb ?? this.argb,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -717,6 +808,12 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
         $CategoriesTable.$convertercolor.toSql(color.value),
       );
     }
+    if (parentId.present) {
+      map['parent_id'] = Variable<String>(parentId.value);
+    }
+    if (argb.present) {
+      map['argb'] = Variable<int>(argb.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -731,6 +828,8 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
           ..write('type: $type, ')
           ..write('iconKey: $iconKey, ')
           ..write('color: $color, ')
+          ..write('parentId: $parentId, ')
+          ..write('argb: $argb, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4920,6 +5019,8 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   required TransactionType type,
   required String iconKey,
   required CategoryColor color,
+  Value<String?> parentId,
+  Value<int?> argb,
   Value<int> rowid,
 });
 typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
@@ -4928,6 +5029,8 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<TransactionType> type,
   Value<String> iconKey,
   Value<CategoryColor> color,
+  Value<String?> parentId,
+  Value<int?> argb,
   Value<int> rowid,
 });
 
@@ -4966,6 +5069,16 @@ class $$CategoriesTableFilterComposer
     column: $table.color,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnFilters<String> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get argb => $composableBuilder(
+    column: $table.argb,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$CategoriesTableOrderingComposer
@@ -5001,6 +5114,16 @@ class $$CategoriesTableOrderingComposer
     column: $table.color,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get argb => $composableBuilder(
+    column: $table.argb,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CategoriesTableAnnotationComposer
@@ -5026,6 +5149,12 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<CategoryColor, String> get color =>
       $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<String> get parentId =>
+      $composableBuilder(column: $table.parentId, builder: (column) => column);
+
+  GeneratedColumn<int> get argb =>
+      $composableBuilder(column: $table.argb, builder: (column) => column);
 }
 
 class $$CategoriesTableTableManager
@@ -5064,6 +5193,8 @@ class $$CategoriesTableTableManager
                 Value<TransactionType> type = const Value.absent(),
                 Value<String> iconKey = const Value.absent(),
                 Value<CategoryColor> color = const Value.absent(),
+                Value<String?> parentId = const Value.absent(),
+                Value<int?> argb = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CategoriesCompanion(
                 id: id,
@@ -5071,6 +5202,8 @@ class $$CategoriesTableTableManager
                 type: type,
                 iconKey: iconKey,
                 color: color,
+                parentId: parentId,
+                argb: argb,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5080,6 +5213,8 @@ class $$CategoriesTableTableManager
                 required TransactionType type,
                 required String iconKey,
                 required CategoryColor color,
+                Value<String?> parentId = const Value.absent(),
+                Value<int?> argb = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CategoriesCompanion.insert(
                 id: id,
@@ -5087,6 +5222,8 @@ class $$CategoriesTableTableManager
                 type: type,
                 iconKey: iconKey,
                 color: color,
+                parentId: parentId,
+                argb: argb,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -190,7 +190,9 @@ class TransactionDetailsPage extends StatelessWidget {
                             : 'Category',
                         value: t.type == TransactionType.transfer
                             ? wallet?.name ?? '—'
-                            : category?.name ?? '—',
+                            : category == null
+                            ? '—'
+                            : ledger.categoryPath(category.id),
                       ),
                       _Fact(
                         label: t.type == TransactionType.transfer

@@ -134,7 +134,7 @@ class BudgetCard extends StatelessWidget {
         ? colors.expense
         : alertHit
         ? colors.warning
-        : category?.color.value ?? colors.accent;
+        : category?.tint ?? colors.accent;
     final name = category?.name ?? 'Budget';
 
     return PressableScale(

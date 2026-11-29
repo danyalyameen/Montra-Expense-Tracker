@@ -48,6 +48,7 @@ String transactionsCsv(
       'Date',
       'Type',
       'Category',
+      'Subcategory',
       'Wallet',
       'To wallet',
       'Amount',
@@ -58,7 +59,12 @@ String transactionsCsv(
       [
         date.format(t.occurredAt),
         t.type.label,
-        _text(ledger.categoryById(t.categoryId)?.name ?? ''),
+        _text(ledger.mainCategoryOf(t.categoryId)?.name ?? ''),
+        _text(
+          ledger.categoryById(t.categoryId)?.isSubcategory ?? false
+              ? ledger.categoryById(t.categoryId)!.name
+              : '',
+        ),
         _text(ledger.walletById(t.walletId)?.name ?? ''),
         _text(ledger.walletById(t.toWalletId)?.name ?? ''),
         (t.type == TransactionType.expense ? -t.amount : t.amount)

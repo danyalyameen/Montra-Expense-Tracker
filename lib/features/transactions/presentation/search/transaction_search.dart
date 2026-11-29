@@ -19,7 +19,7 @@ List<LedgerTransaction> searchTransactions(LedgerState ledger, String query) {
   bool matches(LedgerTransaction t) {
     final text = [
       t.note,
-      ledger.categoryById(t.categoryId)?.name ?? '',
+      ledger.categoryPath(t.categoryId),
       ledger.walletById(t.walletId)?.name ?? '',
       ledger.walletById(t.toWalletId)?.name ?? '',
       t.type.label,

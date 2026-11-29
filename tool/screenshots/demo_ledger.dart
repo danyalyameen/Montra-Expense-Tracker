@@ -27,7 +27,33 @@ LedgerSnapshot demoLedger(DateTime now) {
   );
 
   return LedgerSnapshot(
-    categories: defaultCategories,
+    categories: [
+      ...defaultCategories,
+      const Category(
+        id: 'd-groceries',
+        name: 'Groceries',
+        type: TransactionType.expense,
+        iconKey: 'groceries',
+        color: CategoryColor.amber,
+        parentId: 'food',
+      ),
+      const Category(
+        id: 'd-chai',
+        name: 'Chai & snacks',
+        type: TransactionType.expense,
+        iconKey: 'coffee',
+        color: CategoryColor.amber,
+        parentId: 'food',
+      ),
+      const Category(
+        id: 'd-electricity',
+        name: 'Electricity',
+        type: TransactionType.expense,
+        iconKey: 'bills',
+        color: CategoryColor.violet,
+        parentId: 'bills',
+      ),
+    ],
     wallets: [
       Wallet(
         id: 'cash',
@@ -50,7 +76,7 @@ LedgerSnapshot demoLedger(DateTime now) {
     ],
     transactions: [
       ..._history(now, rs),
-      expense('e1', 4580, 'food', 'Groceries at Imtiaz', at(0, 10, 15)),
+      expense('e1', 4580, 'd-groceries', 'Groceries at Imtiaz', at(0, 10, 15)),
       expense('e2', 650, 'transport', 'Careem to office', at(0, 8, 40)),
       expense(
         'e3',
