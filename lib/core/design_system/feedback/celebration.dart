@@ -12,7 +12,19 @@ import 'package:flutter/widgets.dart';
 ///
 /// With reduced motion, only the haptic plays.
 abstract final class Celebration {
-  static void show(BuildContext context) {
+  /// Money coming in: greens and gold.
+  static const List<Color> incomePalette = [
+    Color(0xFF22B573),
+    Color(0xFF0E7A4C),
+    Color(0xFF34D399),
+    Color(0xFFFBBF24),
+    Color(0xFFF59E0B),
+  ];
+
+  /// Confetti over everything, from the root overlay so it keeps playing
+  /// while the screen that triggered it closes. [palette] defaults to the
+  /// app's colors.
+  static void show(BuildContext context, {List<Color>? palette}) {
     unawaited(AppHaptics.success());
     if (Motion.isReduced(context)) return;
 
@@ -24,13 +36,15 @@ abstract final class Celebration {
     entry = OverlayEntry(
       builder: (_) => IgnorePointer(
         child: ConfettiBurst(
-          colors: [
-            colors.accent,
-            colors.income,
-            colors.transfer,
-            colors.warning,
-            colors.expense,
-          ],
+          colors:
+              palette ??
+              [
+                colors.accent,
+                colors.income,
+                colors.transfer,
+                colors.warning,
+                colors.expense,
+              ],
           onCompleted: entry.remove,
         ),
       ),

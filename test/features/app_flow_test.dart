@@ -166,6 +166,25 @@ void main() {
       expect(find.text('Category'), findsNothing);
     });
 
+    testWidgets('every new income is celebrated', (tester) async {
+      await tester.pumpApp(ledger: sampleLedger());
+      await tester.tap(find.bySemanticsLabel('Add transaction'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Add income'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '500');
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Salary'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Continue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final burst = tester.widget<ConfettiBurst>(find.byType(ConfettiBurst));
+      expect(burst.colors, Celebration.incomePalette);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('explains what is missing instead of saving', (tester) async {
       final ledger = await tester.pumpApp();
       await openAddExpense(tester);

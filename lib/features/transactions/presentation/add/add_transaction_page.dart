@@ -103,9 +103,14 @@ class _AddTransactionView extends StatelessWidget {
       }
       return;
     }
-    // The first transaction ever is a milestone worth celebrating; the
-    // confetti lives in the root overlay, so it plays over Home.
-    if (cubit.state.wasFirstTransaction) {
+    // Money coming in, and the first transaction ever, are worth
+    // celebrating; the confetti lives in the root overlay, so it plays
+    // over the screen underneath as this one closes.
+    final newIncome =
+        !cubit.isEditing && cubit.state.type == TransactionType.income;
+    if (newIncome) {
+      Celebration.show(context, palette: Celebration.incomePalette);
+    } else if (cubit.state.wasFirstTransaction) {
       Celebration.show(context);
     } else {
       unawaited(AppHaptics.success());
