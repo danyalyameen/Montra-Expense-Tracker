@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/design_system/components/amount_text.dart';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
@@ -211,6 +212,14 @@ class TransactionDetailsPage extends StatelessWidget {
                           ? context.colors.labelSecondary
                           : context.colors.label,
                     ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxl),
+                  AppButton(
+                    label: 'Edit',
+                    icon: AppIcons.edit,
+                    expanded: true,
+                    onPressed: () =>
+                        context.push(AppRoutes.editTransaction(t.id)),
                   ),
                   SizedBox(height: MediaQuery.paddingOf(context).bottom + 32),
                 ],

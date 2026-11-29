@@ -11,6 +11,7 @@ abstract final class SettingsKeys {
   static const String themeMode = 'theme_mode';
   static const String currency = 'currency';
   static const String privacyMode = 'privacy_mode';
+  static const String billReminders = 'bill_reminders';
 }
 
 /// Settings kept only in memory, for tests and previews.

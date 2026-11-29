@@ -85,6 +85,11 @@ abstract final class AppIcons {
   static const IconData chevronRight = LucideIcons.chevronRight;
   static const IconData check = LucideIcons.check;
   static const IconData search = LucideIcons.search;
+  static const IconData searchEmpty = LucideIcons.searchX;
+  static const IconData clear = LucideIcons.x;
+  static const IconData edit = LucideIcons.pencil;
+  static const IconData export = LucideIcons.fileSpreadsheet;
+  static const IconData reminder = LucideIcons.bellRing;
   static const IconData add = LucideIcons.plus;
   static const IconData subtract = LucideIcons.minus;
 }

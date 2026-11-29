@@ -26,11 +26,13 @@ import 'package:material_ui/material_ui.dart';
 
 /// Add an expense, income or transfer, in the original app's layout: a
 /// colored top with "How much?" and a big amount, and a sheet below with
-/// category, description and wallet.
+/// category, description, wallet and date. With [existing], the same screen
+/// edits that transaction.
 class AddTransactionPage extends StatelessWidget {
-  const AddTransactionPage({required this.type, super.key});
+  const AddTransactionPage({required this.type, this.existing, super.key});
 
   final TransactionType type;
+  final LedgerTransaction? existing;
 
   @override
   Widget build(BuildContext context) {
@@ -39,9 +41,39 @@ class AddTransactionPage extends StatelessWidget {
         type: type,
         ledger: context.read<LedgerCubit>(),
         currency: () => context.read<CurrencyCubit>().state.currency,
+        existing: existing,
       ),
       child: const _AddTransactionView(),
     );
+  }
+}
+
+/// Opens the transaction with [id] for editing, if it still exists.
+class EditTransactionPage extends StatelessWidget {
+  const EditTransactionPage({required this.id, super.key});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    // Opened from a link, the ledger may still be loading.
+    final ready = context.select<LedgerCubit, bool>((c) => c.state.ready);
+    if (!ready) return const SizedBox.shrink();
+    // Read once: the form owns its state from here on.
+    final t = context.read<LedgerCubit>().state.transactionById(id);
+    if (t == null) {
+      return const DetailScaffold(
+        title: 'Edit transaction',
+        children: [
+          EmptyState(
+            icon: AppIcons.transactions,
+            title: 'Transaction not found',
+            message: 'It may have been deleted.',
+          ),
+        ],
+      );
+    }
+    return AddTransactionPage(type: t.type, existing: t);
   }
 }
 
@@ -92,7 +124,9 @@ class _AddTransactionView extends StatelessWidget {
                 child: Column(
                   children: [
                     GlassTopBar(
-                      title: type.label,
+                      title: context.read<AddTransactionCubit>().isEditing
+                          ? 'Edit ${type.label.toLowerCase()}'
+                          : type.label,
                       foreground: const Color(0xFFFFFFFF),
                       transparent: true,
                     ),
@@ -112,16 +146,32 @@ class _AddTransactionView extends StatelessWidget {
   }
 }
 
-class _AmountInput extends StatelessWidget {
+class _AmountInput extends StatefulWidget {
   const _AmountInput();
+
+  @override
+  State<_AmountInput> createState() => _AmountInputState();
+}
+
+class _AmountInputState extends State<_AmountInput> {
+  // Starts with the amount being edited, if any.
+  late final TextEditingController _controller = TextEditingController(
+    text: context.read<AddTransactionCubit>().state.amountText,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<AddTransactionCubit>();
     final state = context.watch<AddTransactionCubit>().state;
-    final currency = context.select<CurrencyCubit, Currency>(
-      (c) => c.state.currency,
-    );
+    // Watched so the symbol follows a currency change while adding.
+    context.select<CurrencyCubit, Currency>((c) => c.state.currency);
+    final currency = cubit.currency;
     final symbol = NumberFormat.simpleCurrency(name: currency.code)
         .currencySymbol;
     final styles = context.textStyles;
@@ -159,6 +209,7 @@ class _AmountInput extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: TextField(
+                    controller: _controller,
                     onChanged: cubit.amountChanged,
                     keyboardType: TextInputType.numberWithOptions(
                       decimal: currency.decimalDigits > 0,
@@ -274,6 +325,7 @@ class _FormSheet extends StatelessWidget {
               AppTextField(
                 hint: 'Description',
                 maxLength: 120,
+                initialValue: state.note,
                 onChanged: cubit.noteChanged,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -299,9 +351,16 @@ class _FormSheet extends StatelessWidget {
                       ? () {}
                       : () => pickWallet(destination: false),
                 ),
+              const SizedBox(height: AppSpacing.md),
+              DateField(
+                label: 'Date',
+                value: state.occurredAt ?? DateTime.now(),
+                lastDate: DateTime.now().add(const Duration(days: 365)),
+                onChanged: cubit.dateSelected,
+              ),
               const SizedBox(height: AppSpacing.xxl),
               AppButton(
-                label: 'Continue',
+                label: cubit.isEditing ? 'Save changes' : 'Continue',
                 expanded: true,
                 loading: state.status == SaveStatus.saving,
                 color: state.type.headerGradient.last,

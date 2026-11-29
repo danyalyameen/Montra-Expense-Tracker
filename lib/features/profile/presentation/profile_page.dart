@@ -1,5 +1,6 @@
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
+import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
@@ -8,7 +9,9 @@ import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
+import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -50,6 +53,38 @@ class ProfilePage extends StatelessWidget {
       ),
     );
     if (mode != null) cubit.select(mode);
+  }
+
+  Future<void> _setReminders(
+    BuildContext context, {
+    required bool enabled,
+  }) async {
+    final ok = await context.read<RemindersCubit>().setEnabled(
+      enabled: enabled,
+    );
+    if (ok || !context.mounted) return;
+    await showGlassSheet<void>(
+      context,
+      title: 'Notifications are off',
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'To get bill reminders, allow notifications for this app in '
+            "your phone's Settings, then turn reminders on again.",
+            textAlign: TextAlign.center,
+            style: sheetContext.textStyles.subheadline,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          AppButton(
+            label: 'OK',
+            expanded: true,
+            onPressed: () => Navigator.of(sheetContext).pop(),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -109,6 +144,17 @@ class ProfilePage extends StatelessWidget {
                 onTap: () => _pickTheme(context, mode),
               ),
             ),
+            BlocBuilder<RemindersCubit, bool>(
+              builder: (context, enabled) => GroupedRow(
+                icon: AppIcons.reminder,
+                title: 'Bill reminders',
+                subtitle: 'The evening before and the morning a bill is due',
+                trailing: Switch.adaptive(
+                  value: enabled,
+                  onChanged: (value) => _setReminders(context, enabled: value),
+                ),
+              ),
+            ),
             BlocBuilder<PrivacyModeCubit, bool>(
               builder: (context, hidden) => GroupedRow(
                 icon: hidden ? AppIcons.hideAmounts : AppIcons.showAmounts,
@@ -120,6 +166,19 @@ class ProfilePage extends StatelessWidget {
                       context.read<PrivacyModeCubit>().set(hidden: value),
                 ),
               ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xxl),
+        GroupedSection(
+          header: 'Data',
+          children: [
+            GroupedRow(
+              icon: AppIcons.export,
+              title: 'Export data',
+              subtitle: 'Your transactions as a CSV spreadsheet',
+              showChevron: true,
+              onTap: () => showExportSheet(context),
             ),
           ],
         ),

@@ -15,6 +15,8 @@ import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
+import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
+import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,17 @@ const String _outputDir = String.fromEnvironment(
   'SCREENSHOT_DIR',
   defaultValue: 'build/screenshots',
 );
+
+class _NoReminders implements ReminderScheduler {
+  @override
+  Future<bool> requestPermission() async => false;
+
+  @override
+  Future<void> replaceAll(List<PlannedReminder> reminders) async {}
+
+  @override
+  Stream<String> get taps => const Stream.empty();
+}
 
 class _FixedRegion implements RegionDetector {
   const _FixedRegion(this.country);
@@ -109,6 +122,7 @@ Future<GlobalKey> _pumpApp(
         config: const AppConfig.local(),
         regionDetector: _FixedRegion(country),
         settings: InMemorySettingsStore(),
+        reminderScheduler: _NoReminders(),
         ledgerRepository: InMemoryLedgerRepository(
           seed: demoData ? demoLedger(DateTime.now()) : null,
         ),
@@ -195,6 +209,21 @@ void main() {
     await _capture(tester, key, '06_transaction_details');
   });
 
+  _screenshot('edit and search', (tester) async {
+    var key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.editTransaction('e1'),
+    );
+    await _capture(tester, key, '14_edit_expense');
+
+    key = await _pumpApp(tester, size: phone, location: AppRoutes.search);
+    await tester.enterText(find.byType(TextField), 'groceries');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '15_search');
+  });
+
   _screenshot('planning', (tester) async {
     const tall = Size(390, 1300);
     for (final section in PlanningSection.values) {
@@ -217,12 +246,19 @@ void main() {
   });
 
   _screenshot('profile', (tester) async {
-    final key = await _pumpApp(
+    var key = await _pumpApp(
       tester,
-      size: phone,
+      size: const Size(390, 1500),
       location: AppRoutes.profile,
     );
     await _capture(tester, key, '08_profile');
+
+    key = await _pumpApp(tester, size: phone, location: AppRoutes.profile);
+    await tester.ensureVisible(find.text('Export data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export data'));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '16_export');
 
     final wallets = await _pumpApp(
       tester,

@@ -55,28 +55,39 @@ class _TransactionsView extends StatelessWidget {
 
     return PageScaffold(
       title: 'Transactions',
-      trailing: Stack(
-        clipBehavior: Clip.none,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           GlassIconButton(
-            icon: AppIcons.filter,
-            semanticLabel: filter.isFiltered ? 'Filter, active' : 'Filter',
-            onPressed: () => _showFilterSheet(context, filter),
+            icon: AppIcons.search,
+            semanticLabel: 'Search',
+            onPressed: () => context.push(AppRoutes.search),
           ),
-          if (filter.isFiltered)
-            Positioned(
-              right: 2,
-              top: 2,
-              child: Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: colors.accent,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.background, width: 2),
-                ),
+          const SizedBox(width: AppSpacing.sm),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              GlassIconButton(
+                icon: AppIcons.filter,
+                semanticLabel: filter.isFiltered ? 'Filter, active' : 'Filter',
+                onPressed: () => _showFilterSheet(context, filter),
               ),
-            ),
+              if (filter.isFiltered)
+                Positioned(
+                  right: 2,
+                  top: 2,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: colors.accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.background, width: 2),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
       children: [

@@ -199,7 +199,10 @@ class GroupedTransactionList extends StatelessWidget {
     final difference = today.difference(date).inDays;
     if (difference == 0) return 'Today';
     if (difference == 1) return 'Yesterday';
-    return DateFormat.MMMEd().format(date);
+    // Search spans years, so older days say which one.
+    return date.year == now.year
+        ? DateFormat.MMMEd().format(date)
+        : DateFormat.yMMMEd().format(date);
   }
 
   @override

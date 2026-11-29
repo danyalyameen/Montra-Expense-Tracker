@@ -162,4 +162,19 @@ void main() {
       );
     });
   });
+
+  test('toInputString gives back what a user would type', () {
+    expect(const Money(458000, Currency.usd).toInputString(), '4580');
+    expect(const Money(458050, Currency.usd).toInputString(), '4580.5');
+    expect(const Money(5, Currency.usd).toInputString(), '0.05');
+    expect(const Money(-1250, Currency.usd).toInputString(), '-12.5');
+    expect(const Money(1200, Currency.jpy).toInputString(), '1200');
+    for (final money in const [
+      Money(458050, Currency.usd),
+      Money(5, Currency.usd),
+      Money(1200, Currency.jpy),
+    ]) {
+      expect(Money.tryParse(money.toInputString(), money.currency), money);
+    }
+  });
 }

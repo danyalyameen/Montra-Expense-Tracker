@@ -87,6 +87,21 @@ final class Money extends Equatable implements Comparable<Money> {
   /// Where the symbol goes is decided by the *locale*, following CLDR:
   /// EUR is `€1,234.50` in Ireland but `1.234,50 €` in Germany. Text-like
   /// symbols get a non-breaking space next to the digits (`Rs 1,234.50`).
+  /// The amount as a user would type it, without grouping or symbol:
+  /// "4580", "4580.5" or "4580.05". Used to prefill an amount being edited.
+  String toInputString() {
+    final digits = currency.decimalDigits;
+    final whole = minorUnits.abs() ~/ currency.minorUnitsPerMajor;
+    final fraction = minorUnits.abs() % currency.minorUnitsPerMajor;
+    final sign = minorUnits < 0 ? '-' : '';
+    if (fraction == 0 || digits == 0) return '$sign$whole';
+    final decimals = fraction
+        .toString()
+        .padLeft(digits, '0')
+        .replaceFirst(RegExp(r'0+$'), '');
+    return '$sign$whole.$decimals';
+  }
+
   String format({String? locale}) {
     final formatter = NumberFormat.simpleCurrency(
       locale: locale,

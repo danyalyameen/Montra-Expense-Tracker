@@ -98,4 +98,81 @@ void main() {
     );
     expect(transfer.toWalletId, 'bank');
   });
+
+  group('editing', () {
+    final original = LedgerTransaction(
+      id: 'lunch',
+      type: TransactionType.expense,
+      amount: const Money(125050, Currency.pkr),
+      walletId: 'cash',
+      categoryId: 'food',
+      note: 'Lunch',
+      occurredAt: DateTime(2026, 11, 20, 13, 15),
+    );
+
+    Future<AddTransactionCubit> edit({Currency current = Currency.pkr}) async {
+      ledger = LedgerCubit(
+        InMemoryLedgerRepository(
+          seed: sampleLedger(currency: Currency.pkr)
+              .copyWith(transactions: [original]),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      return AddTransactionCubit(
+        type: original.type,
+        ledger: ledger,
+        currency: () => current,
+        existing: original,
+        clock: () => DateTime(2026, 11, 28, 10),
+      );
+    }
+
+    test('starts filled in with the transaction', () async {
+      final cubit = await edit();
+      expect(cubit.isEditing, isTrue);
+      expect(cubit.state.amountText, '1250.5');
+      expect(cubit.state.categoryId, 'food');
+      expect(cubit.state.walletId, 'cash');
+      expect(cubit.state.note, 'Lunch');
+      expect(cubit.state.occurredAt, original.occurredAt);
+    });
+
+    test('saving replaces the original instead of adding one', () async {
+      final cubit = await edit()
+        ..amountChanged('900')
+        ..categorySelected('shopping');
+      expect(await cubit.submit(), isTrue);
+
+      final saved = ledger.repository.current.transactions.single;
+      expect(saved.id, 'lunch');
+      expect(saved.amount, const Money(90000, Currency.pkr));
+      expect(saved.categoryId, 'shopping');
+      expect(saved.occurredAt, original.occurredAt); // date kept
+      expect(cubit.state.wasFirstTransaction, isFalse);
+    });
+
+    test('keeps the currency it was recorded in', () async {
+      final cubit = await edit(current: Currency.usd)
+        ..amountChanged('10.5');
+      expect(cubit.currency, Currency.pkr);
+      expect(await cubit.submit(), isTrue);
+      expect(
+        ledger.repository.current.transactions.single.amount,
+        const Money(1050, Currency.pkr),
+      );
+    });
+  });
+
+  test('a chosen date keeps the time of day', () async {
+    final cubit = await build(TransactionType.expense)
+      ..amountChanged('5')
+      ..categorySelected('food')
+      ..dateSelected(DateTime(2026, 11, 3));
+    expect(cubit.state.occurredAt, DateTime(2026, 11, 3, 10));
+    expect(await cubit.submit(), isTrue);
+    expect(
+      ledger.repository.current.transactions.single.occurredAt,
+      DateTime(2026, 11, 3, 10),
+    );
+  });
 }

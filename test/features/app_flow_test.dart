@@ -212,6 +212,35 @@ void main() {
       expect(ledger.current.transactions.map((t) => t.id), ['t-salary']);
       expect(find.text('Dashboard'), findsOneWidget);
     });
+
+    testWidgets('edits a transaction from its details', (tester) async {
+      final ledger = await tester.pumpApp(
+        size: const Size(390, 1200),
+        ledger: sampleLedger(),
+      );
+      await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Edit'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit expense'), findsOneWidget);
+      expect(find.text('Save changes'), findsOneWidget);
+      // Prefilled with the current amount and description.
+      expect(find.widgetWithText(TextField, '45'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Groceries'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, '45'), '60');
+      await tester.tap(find.bySemanticsLabel('Save changes'));
+      await tester.pumpAndSettle();
+
+      final edited = ledger.current.transactions.singleWhere(
+        (t) => t.id == 't-food',
+      );
+      expect(edited.amount.minorUnits, 6000);
+      expect(ledger.current.transactions, hasLength(2));
+      // Back on the details page, showing the new amount.
+      expect(find.text('Description'), findsOneWidget);
+    });
   });
 
   group('budget', () {

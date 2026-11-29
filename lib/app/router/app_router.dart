@@ -10,6 +10,7 @@ import 'package:expense_tracker/features/settings/presentation/currency_picker_p
 import 'package:expense_tracker/features/shell/presentation/app_shell.dart';
 import 'package:expense_tracker/features/transactions/presentation/add/add_transaction_page.dart';
 import 'package:expense_tracker/features/transactions/presentation/details/transaction_details_page.dart';
+import 'package:expense_tracker/features/transactions/presentation/search/search_page.dart';
 import 'package:expense_tracker/features/transactions/presentation/transactions_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppRoutes {
   static const String home = '/home';
   static const String transactions = '/transactions';
+  static const String search = '/search';
   static const String plan = '/plan';
   static const String profile = '/profile';
   static const String wallets = '/profile/wallets';
@@ -28,6 +30,7 @@ abstract final class AppRoutes {
       '/plan?section=${section.name}';
   static String addTransaction(TransactionType type) => '/add/${type.name}';
   static String transactionDetails(String id) => '/transaction/$id';
+  static String editTransaction(String id) => '/transaction/$id/edit';
   static String report(DateTime month) =>
       '/report?month=${month.year}-${month.month}';
   static String createBudget(DateTime month) =>
@@ -114,6 +117,19 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
         path: '/transaction/:id',
         builder: (context, state) =>
             TransactionDetailsPage(id: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            pageBuilder: (context, state) => MaterialPage(
+              fullscreenDialog: true,
+              child: EditTransactionPage(id: state.pathParameters['id']!),
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.search,
+        builder: (context, state) => const SearchPage(),
       ),
       GoRoute(
         path: '/report',

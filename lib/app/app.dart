@@ -8,8 +8,12 @@ import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
+import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
+import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
+import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,7 +26,9 @@ class App extends StatefulWidget {
     required this.regionDetector,
     required this.ledgerRepository,
     required this.settings,
+    required this.reminderScheduler,
     this.initialLocation = AppRoutes.home,
+    this.fileSharer = const SharePlusFileSharer(),
     super.key,
   });
 
@@ -30,7 +36,9 @@ class App extends StatefulWidget {
   final RegionDetector regionDetector;
   final LedgerRepository ledgerRepository;
   final SettingsStore settings;
+  final ReminderScheduler reminderScheduler;
   final String initialLocation;
+  final FileSharer fileSharer;
 
   @override
   State<App> createState() => _AppState();
@@ -40,17 +48,31 @@ class _AppState extends State<App> {
   late final GoRouter _router = createRouter(
     initialLocation: widget.initialLocation,
   );
+  late final StreamSubscription<String> _reminderTaps;
+
+  @override
+  void initState() {
+    super.initState();
+    // A tapped bill reminder opens the list of upcoming payments.
+    _reminderTaps = widget.reminderScheduler.taps.listen(
+      (_) => _router.go(AppRoutes.planSection(PlanningSection.recurring)),
+    );
+  }
 
   @override
   void dispose() {
+    unawaited(_reminderTaps.cancel());
     _router.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return RepositoryProvider.value(
-      value: widget.config,
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: widget.config),
+        RepositoryProvider.value(value: widget.fileSharer),
+      ],
       child: MultiBlocProvider(
         providers: [
           BlocProvider(create: (_) => ThemeModeCubit(widget.settings)),
@@ -62,6 +84,14 @@ class _AppState extends State<App> {
               unawaited(cubit.postDueRecurring(DateTime.now()));
               return cubit;
             },
+          ),
+          BlocProvider(
+            lazy: false, // keeps scheduled reminders current from launch
+            create: (context) => RemindersCubit(
+              scheduler: widget.reminderScheduler,
+              settings: widget.settings,
+              ledger: context.read<LedgerCubit>(),
+            ),
           ),
           BlocProvider(
             create: (_) {

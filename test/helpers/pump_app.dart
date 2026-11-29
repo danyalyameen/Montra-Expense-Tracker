@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/app/app.dart';
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
@@ -7,9 +9,12 @@ import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
+import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
+import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,6 +80,9 @@ extension PumpApp on WidgetTester {
     String initialLocation = AppRoutes.home,
     AppConfig config = const AppConfig.local(),
     LedgerSnapshot? ledger,
+    FileSharer fileSharer = const FakeFileSharer(),
+    ReminderScheduler? reminderScheduler,
+    SettingsStore? settings,
 
     /// Pages with endless animations (skeleton shimmer) never settle; pass
     /// `false` and pump frames manually instead.
@@ -90,8 +98,10 @@ extension PumpApp on WidgetTester {
         config: config,
         regionDetector: FakeRegionDetector(country),
         ledgerRepository: repository,
-        settings: InMemorySettingsStore(),
+        settings: settings ?? InMemorySettingsStore(),
         initialLocation: initialLocation,
+        fileSharer: fileSharer,
+        reminderScheduler: reminderScheduler ?? FakeReminderScheduler(),
       ),
     );
     if (settle) {
@@ -125,4 +135,48 @@ extension PumpApp on WidgetTester {
       ),
     );
   }
+}
+
+/// Records what would have gone to the share sheet.
+class FakeFileSharer implements FileSharer {
+  const FakeFileSharer([this.shared]);
+
+  /// Receives each shared file; `null` ignores them.
+  final List<({String fileName, String content, String mimeType})>? shared;
+
+  @override
+  Future<void> shareText({
+    required String fileName,
+    required String content,
+    required String mimeType,
+    Rect? origin,
+  }) async {
+    shared?.add((fileName: fileName, content: content, mimeType: mimeType));
+  }
+}
+
+/// Keeps "scheduled" reminders in a list instead of the OS.
+class FakeReminderScheduler implements ReminderScheduler {
+  FakeReminderScheduler({this.grant = true});
+
+  /// Whether the user allows notifications when asked.
+  bool grant;
+  int permissionRequests = 0;
+  List<PlannedReminder> scheduled = const [];
+  // ignore: close_sinks, lives as long as the test.
+  final StreamController<String> tapController = StreamController.broadcast();
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return grant;
+  }
+
+  @override
+  Future<void> replaceAll(List<PlannedReminder> reminders) async {
+    scheduled = reminders;
+  }
+
+  @override
+  Stream<String> get taps => tapController.stream;
 }

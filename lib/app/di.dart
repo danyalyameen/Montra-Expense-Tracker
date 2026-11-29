@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
@@ -8,6 +10,7 @@ import 'package:expense_tracker/features/ledger/data/drift/drift_ledger_reposito
 import 'package:expense_tracker/features/ledger/data/drift/drift_settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/drift/ledger_database.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
+import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:get_it/get_it.dart';
 
 /// Service locator for app-wide singletons (config, database, repositories,
@@ -22,6 +25,15 @@ Future<void> configureDependencies(AppConfig config) async {
   final settings = DriftSettingsStore(database);
   await Future.wait([ledger.load(), settings.load()]);
 
+  // Started now so a reminder that launched the app is not missed. A
+  // failure only means no reminders; it must never stop the app opening.
+  final reminders = LocalNotificationScheduler();
+  unawaited(
+    reminders.init().catchError((Object error, StackTrace stackTrace) {
+      getIt<ErrorReporter>().recordError(error, stackTrace);
+    }),
+  );
+
   getIt
     ..registerSingleton<AppConfig>(config)
     // Swapped for Sentry / PostHog implementations once their keys are set.
@@ -30,5 +42,6 @@ Future<void> configureDependencies(AppConfig config) async {
     ..registerSingleton<RegionDetector>(const PlatformRegionDetector())
     ..registerSingleton<LedgerDatabase>(database)
     ..registerSingleton<LedgerRepository>(ledger)
-    ..registerSingleton<SettingsStore>(settings);
+    ..registerSingleton<SettingsStore>(settings)
+    ..registerSingleton<ReminderScheduler>(reminders);
 }

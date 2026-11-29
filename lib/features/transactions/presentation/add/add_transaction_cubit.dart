@@ -18,6 +18,7 @@ final class AddTransactionState extends Equatable {
     this.walletId,
     this.toWalletId,
     this.note = '',
+    this.occurredAt,
     this.status = SaveStatus.editing,
     this.showErrors = false,
     this.wasFirstTransaction = false,
@@ -29,6 +30,9 @@ final class AddTransactionState extends Equatable {
   final String? walletId;
   final String? toWalletId;
   final String note;
+
+  /// When it happened; `null` means "now", decided at the moment of saving.
+  final DateTime? occurredAt;
   final SaveStatus status;
 
   /// Errors appear only after the first attempt to save.
@@ -43,6 +47,7 @@ final class AddTransactionState extends Equatable {
     String? Function()? walletId,
     String? Function()? toWalletId,
     String? note,
+    DateTime? occurredAt,
     SaveStatus? status,
     bool? showErrors,
     bool? wasFirstTransaction,
@@ -53,6 +58,7 @@ final class AddTransactionState extends Equatable {
     walletId: walletId != null ? walletId() : this.walletId,
     toWalletId: toWalletId != null ? toWalletId() : this.toWalletId,
     note: note ?? this.note,
+    occurredAt: occurredAt ?? this.occurredAt,
     status: status ?? this.status,
     showErrors: showErrors ?? this.showErrors,
     wasFirstTransaction: wasFirstTransaction ?? this.wasFirstTransaction,
@@ -66,31 +72,47 @@ final class AddTransactionState extends Equatable {
     walletId,
     toWalletId,
     note,
+    occurredAt,
     status,
     showErrors,
     wasFirstTransaction,
   ];
 }
 
-/// Form logic for adding an income, expense or transfer.
+/// Form logic for adding an income, expense or transfer, or for editing
+/// an existing one.
 ///
-/// Safe against double taps: the transaction id is generated once when the
-/// screen opens and saving is ignored while a save is running or done, so
-/// a second tap can never create a second transaction.
+/// Safe against double taps: the transaction id is fixed when the screen
+/// opens (a new one, or the edited transaction's own) and saving is ignored
+/// while a save is running or done, so a second tap can never create a
+/// second transaction. Saving an edit replaces the original in place.
 class AddTransactionCubit extends Cubit<AddTransactionState> {
   AddTransactionCubit({
     required TransactionType type,
     required LedgerCubit ledger,
     required this._currency,
+    LedgerTransaction? existing,
     DateTime Function()? clock,
   }) : _ledger = ledger,
+       _existing = existing,
+       _id = existing?.id ?? const Uuid().v4(),
        _clock = clock ?? DateTime.now,
-       super(_initialState(type, ledger.state));
+       super(
+         existing == null
+             ? _initialState(type, ledger.state)
+             : _editState(existing),
+       );
 
   final LedgerCubit _ledger;
+  final LedgerTransaction? _existing;
   final Currency Function() _currency;
   final DateTime Function() _clock;
-  final String _id = const Uuid().v4();
+  final String _id;
+
+  bool get isEditing => _existing != null;
+
+  /// An edited amount keeps the currency it was recorded in.
+  Currency get currency => _existing?.amount.currency ?? _currency();
 
   static AddTransactionState _initialState(
     TransactionType type,
@@ -103,6 +125,35 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
       toWalletId: type == TransactionType.transfer && wallets.length > 1
           ? wallets[1].id
           : null,
+    );
+  }
+
+  static AddTransactionState _editState(LedgerTransaction t) =>
+      AddTransactionState(
+        type: t.type,
+        amountText: t.amount.toInputString(),
+        categoryId: t.categoryId,
+        walletId: t.walletId,
+        toWalletId: t.toWalletId,
+        note: t.note,
+        occurredAt: t.occurredAt,
+      );
+
+  /// Moves the transaction to [day], keeping its time of day so the order
+  /// within that day still makes sense.
+  void dateSelected(DateTime day) {
+    final time = state.occurredAt ?? _clock();
+    emit(
+      state.copyWith(
+        occurredAt: DateTime(
+          day.year,
+          day.month,
+          day.day,
+          time.hour,
+          time.minute,
+          time.second,
+        ),
+      ),
     );
   }
 
@@ -121,7 +172,7 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
     ),
   );
 
-  Money? get amount => Money.tryParse(state.amountText, _currency());
+  Money? get amount => Money.tryParse(state.amountText, currency);
 
   String? get amountError {
     if (state.amountText.trim().isEmpty) return 'Enter an amount';
@@ -153,7 +204,7 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
   bool get isValid =>
       amountError == null && categoryError == null && walletError == null;
 
-  /// Saves the transaction. Returns `true` once it is stored.
+  /// Saves the transaction, or the edit. Returns `true` once it is stored.
   Future<bool> submit() async {
     if (state.status != SaveStatus.editing) return false;
     if (!isValid) {
@@ -163,10 +214,9 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
 
     emit(state.copyWith(status: SaveStatus.saving));
     try {
-      final currency = _currency();
       final walletId =
           state.walletId ?? (await _ledger.ensureDefaultWallet(currency)).id;
-      final isFirst = _ledger.state.transactions.isEmpty;
+      final isFirst = !isEditing && _ledger.state.transactions.isEmpty;
       await _ledger.repository.saveTransaction(
         LedgerTransaction(
           id: _id,
@@ -180,7 +230,7 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
               ? null
               : state.categoryId,
           note: state.note.trim(),
-          occurredAt: _clock(),
+          occurredAt: state.occurredAt ?? _clock(),
         ),
       );
       if (isClosed) return true;
