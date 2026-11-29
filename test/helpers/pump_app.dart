@@ -262,6 +262,9 @@ class FakeReceiptStore implements ReceiptStore {
   final List<String> removed = [];
 
   @override
+  Future<String> saveTemp(Uint8List jpeg) async => '/tmp/rendered.jpg';
+
+  @override
   Future<String?> pick(ReceiptSource source) async => nextPick;
 
   @override

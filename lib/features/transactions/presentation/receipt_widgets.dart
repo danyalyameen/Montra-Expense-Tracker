@@ -3,11 +3,15 @@ import 'dart:io';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
+import 'package:expense_tracker/core/design_system/components/password_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
+import 'package:expense_tracker/features/import/domain/statement_reader.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
+import 'package:expense_tracker/features/transactions/domain/pdf_receipt.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,15 +40,52 @@ class ReceiptField extends StatelessWidget {
             title: 'Choose from photos',
             onTap: () => Navigator.of(sheetContext).pop(ReceiptSource.gallery),
           ),
+          GroupedRow(
+            icon: AppIcons.attachment,
+            title: 'Choose a file',
+            subtitle: 'A PDF or image, even a password-protected PDF',
+            onTap: () => Navigator.of(sheetContext).pop(ReceiptSource.file),
+          ),
         ],
       ),
     );
-    if (source == null) return;
+    if (source == null || !context.mounted) return;
+    final renderer = context.read<PdfPageRenderer>();
+    String? picked;
     try {
-      final picked = await store.pick(source);
-      if (picked != null) onChanged(picked);
+      picked = await store.pick(source);
     } on Object {
-      // Camera or photos refused: nothing to attach.
+      // Camera, photos or files refused: nothing to attach.
+      return;
+    }
+    if (picked == null || !context.mounted) return;
+    // Camera and photos are always images; only a picked file can be a PDF.
+    if (source != ReceiptSource.file || !await isPdf(picked)) {
+      onChanged(picked);
+      return;
+    }
+    // A PDF receipt becomes an image of its first pages, opened once.
+    final bytes = await File(picked).readAsBytes();
+    final name = picked.split('/').last;
+    String? password;
+    while (context.mounted) {
+      try {
+        final pages = await renderer.render(bytes, password: password);
+        if (pages.isEmpty) return;
+        final jpeg = await compute(pagesToJpeg, pages);
+        onChanged(await store.saveTemp(jpeg));
+        return;
+      } on PasswordRequired catch (e) {
+        if (!context.mounted) return;
+        password = await showPasswordSheet(
+          context,
+          fileName: name,
+          wrong: e.wrong,
+        );
+        if (password == null) return;
+      } on Object {
+        return;
+      }
     }
   }
 

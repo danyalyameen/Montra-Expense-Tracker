@@ -39,7 +39,9 @@ import 'package:expense_tracker/features/settings/presentation/cubit/currency_cu
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:expense_tracker/features/sync/presentation/sync_cubit.dart';
+import 'package:expense_tracker/features/transactions/data/pdfrx_page_renderer.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
+import 'package:expense_tracker/features/transactions/domain/pdf_receipt.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -64,6 +66,7 @@ class App extends StatefulWidget {
     this.autoTrack = const UnsupportedAutoTrack(),
     this.pdfText = const PdfrxTextReader(),
     this.sharedFiles = const NoSharedFiles(),
+    this.pdfPages = const PdfrxPageRenderer(),
     super.key,
   });
 
@@ -88,6 +91,9 @@ class App extends StatefulWidget {
 
   /// Statement files shared with Tilly from other apps.
   final SharedFiles sharedFiles;
+
+  /// Turns PDF receipts into images.
+  final PdfPageRenderer pdfPages;
 
   /// The logo animation on a cold start (off in tests).
   final bool showLogoIntro;
@@ -189,6 +195,7 @@ class _AppState extends State<App> {
         RepositoryProvider.value(value: widget.receipts),
         RepositoryProvider.value(value: widget.analytics),
         RepositoryProvider<PdfTextReader>.value(value: widget.pdfText),
+        RepositoryProvider<PdfPageRenderer>.value(value: widget.pdfPages),
       ],
       child: MultiBlocProvider(
         providers: [

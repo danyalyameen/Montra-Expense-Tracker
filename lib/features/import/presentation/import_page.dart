@@ -6,8 +6,8 @@ import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
-import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
+import 'package:expense_tracker/core/design_system/components/password_sheet.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
@@ -116,40 +116,8 @@ class _ImportPageState extends State<ImportPage> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<String?> _askPassword(String name, {required bool wrong}) {
-    var text = '';
-    return showGlassSheet<String>(
-      context,
-      title: 'This file is protected',
-      builder: (sheetContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            wrong
-                ? 'That password did not open $name. Try again.'
-                : 'Enter the password your bank gave for $name. It is used '
-                      'only to open the file on your phone and is not saved.',
-            textAlign: TextAlign.center,
-            style: sheetContext.textStyles.subheadline,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AppTextField(
-            hint: 'Password',
-            obscure: true,
-            textCapitalization: TextCapitalization.none,
-            onChanged: (v) => text = v,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AppButton(
-            label: 'Open',
-            expanded: true,
-            onPressed: () => Navigator.of(sheetContext).pop(text),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<String?> _askPassword(String name, {required bool wrong}) =>
+      showPasswordSheet(context, fileName: name, wrong: wrong);
 
   Wallet? _walletIn(LedgerState ledger) {
     final wallets = ledger.wallets;
