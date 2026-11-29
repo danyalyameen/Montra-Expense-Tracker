@@ -124,3 +124,19 @@ test("aliases never receive another account's purchase", () => {
   const u = toUpdate(event({ aliases: [user, other] }).event);
   assert.deepEqual(u.userIds, [user]);
 });
+
+test("a transfer without app_user_id is still processed", async () => {
+  const other = "11111111-2222-4333-8444-555555555555";
+  const { applied, deps: d } = deps();
+  const res = await handleWebhook(
+    request(event({
+      type: "TRANSFER",
+      app_user_id: undefined,
+      transferred_from: [other],
+      transferred_to: [user],
+    })),
+    d,
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(applied[0].userIds, [other, user]);
+});

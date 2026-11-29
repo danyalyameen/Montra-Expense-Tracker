@@ -158,6 +158,9 @@ class SyncCubit extends Cubit<SyncState> {
   Future<void> _sync() async {
     final engine = _engine;
     if (!state.canSync || engine == null || isClosed) return;
+    // The account this run syncs for; it is only recorded as the data's
+    // owner if the same account is still signed in at the end.
+    final owner = state.user?.id;
     emit(state.copyWith(phase: SyncPhase.syncing, message: () => null));
     try {
       SyncReport report;
@@ -175,8 +178,9 @@ class SyncCubit extends Cubit<SyncState> {
         addError(error, stackTrace); // photos retry next time
       }
       final now = _clock();
-      final owner = state.user?.id;
-      if (owner != null) await _settings.write(SettingsKeys.syncOwner, owner);
+      if (owner != null && state.user?.id == owner) {
+        await _settings.write(SettingsKeys.syncOwner, owner);
+      }
       unawaited(_settings.write(SettingsKeys.syncLast, now.toIso8601String()));
       unawaited(_analytics.track(AnalyticsEvent.syncCompleted));
       if (!isClosed) {
@@ -255,6 +259,8 @@ class SyncCubit extends Cubit<SyncState> {
   /// Signs out; the data stays on this phone. A different account signing
   /// in next is asked before this data goes anywhere near it.
   Future<void> signOut() async {
+    // Let a running sync finish under this account first.
+    await _running?.catchError((Object _) {});
     try {
       await _auth.signOut();
     } finally {
@@ -274,7 +280,14 @@ class SyncCubit extends Cubit<SyncState> {
 
   /// Deletes the account and its cloud data; this phone keeps its data.
   Future<void> deleteAccount() async {
+    await _running?.catchError((Object _) {});
     await _auth.deleteAccount();
+    try {
+      // Later purchases on this phone must not go to the deleted account.
+      await _store.logOut();
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+    }
     await _settings.write(SettingsKeys.syncCursor, null);
     await _forgetReceipts();
     unawaited(_analytics.track(AnalyticsEvent.accountDeleted));

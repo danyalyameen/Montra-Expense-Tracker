@@ -139,9 +139,9 @@ does not send a Supabase token). The other three require a signed-in user.
 
 | Function | What it does |
 |---|---|
-| `revenuecat-webhook` | Records each purchase, renewal, cancellation and expiry. Duplicate and out-of-order events are ignored. |
+| `revenuecat-webhook` | Logs each event once, then re-reads the purchaser's Pro from RevenueCat, so refunds, plan changes, transfers and late events always end in RevenueCat's current answer. |
 | `refresh-entitlement` | Asks RevenueCat directly, right after a purchase, so sync works before the webhook arrives. |
-| `receipt-url` | Gives a 5-minute upload or download link for one photo in the user's own folder. Uploading needs Pro. |
+| `receipt-url` | Gives a short-lived link for one photo in the user's own folder. Uploads need Pro, a synced transaction, and are signed for the exact size (max 10 MB, 2-minute link). |
 | `delete-account` | Deletes the user's photos, synced records, entitlement and login. |
 
 ## 5. Sentry and PostHog

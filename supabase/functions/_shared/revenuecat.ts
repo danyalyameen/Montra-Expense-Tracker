@@ -44,7 +44,7 @@ export function toUpdate(e: RevenueCatEvent): EventUpdate {
   return {
     eventId: e.id,
     type: e.type === "TRANSFER" ? "EXPIRATION" : e.type,
-    appUserId: e.app_user_id,
+    appUserId: e.app_user_id ?? "",
     userIds: [...new Set(ids.filter((id) => uuid.test(id)))],
     eventAt,
     expiresAt:
@@ -104,7 +104,8 @@ export async function handleWebhook(
     !e ||
     typeof e.id !== "string" ||
     typeof e.type !== "string" ||
-    typeof e.app_user_id !== "string" ||
+    // TRANSFER events name the accounts in transferred_from/_to instead.
+    (typeof e.app_user_id !== "string" && e.type !== "TRANSFER") ||
     typeof e.event_timestamp_ms !== "number"
   ) {
     return json(400, { error: "invalid event" });
