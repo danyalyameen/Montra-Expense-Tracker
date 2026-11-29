@@ -53,6 +53,12 @@ object AutoTrackStore {
         prefs(context).edit().putString(QUEUE, queue.toString()).apply()
     }
 
+    /** The apps with payments waiting, most recent last. */
+    fun pendingApps(context: Context): List<String> = synchronized(this) {
+        val queue = queue(context)
+        (0 until queue.length()).map { queue.getJSONObject(it).optString("app") }
+    }
+
     fun take(context: Context): List<Map<String, Any?>> = synchronized(this) {
         val queue = queue(context)
         prefs(context).edit().putString(QUEUE, "[]").apply()
@@ -65,6 +71,8 @@ object AutoTrackStore {
                 "title" to o.optString("title"),
                 "text" to o.optString("text"),
                 "postedAt" to o.optLong("postedAt"),
+                "category" to o.optString("category"),
+                "channel" to o.optString("channel"),
             )
         }
     }

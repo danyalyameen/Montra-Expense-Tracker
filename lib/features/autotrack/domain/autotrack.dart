@@ -13,7 +13,23 @@ final class CapturedNotification extends Equatable {
     required this.title,
     required this.text,
     required this.postedAt,
+    this.category = '',
+    this.channel = '',
   });
+
+  /// Android's notification category ("promo", "status", ...) and channel
+  /// id ("marketing", "transactions", ...), as the bank app set them.
+  final String category;
+  final String channel;
+
+  /// The bank app itself marked it as marketing.
+  bool get isMarketing =>
+      category == 'promo' ||
+      category == 'recommendation' ||
+      RegExp(
+        r'market|promo|offer|deal|news|campaign|advert|recommend',
+        caseSensitive: false,
+      ).hasMatch(channel);
 
   /// Unique per notification; the same notification always has the same key.
   final String key;
@@ -113,6 +129,9 @@ abstract final class AutoTrackPlanner {
   /// How close in time a manual entry must be to count as the same payment.
   static const Duration sameWindow = Duration(hours: 3);
 
+  /// The same for a recurring payment Tilly recorded on its due date.
+  static const Duration recurringWindow = Duration(days: 2);
+
   /// [links]: bank app package → wallet id. [rules]: merchant key →
   /// category id. [autoIds]: transactions made by earlier runs.
   static List<AutoTracked> plan({
@@ -122,13 +141,16 @@ abstract final class AutoTrackPlanner {
     required Map<String, String> rules,
     required Set<String> autoIds,
   }) {
+    // Subscriptions and salary Tilly records on their due date; the bank's
+    // notice can come a day or two either side.
+    final recurringNotes = {for (final r in ledger.recurring) r.name};
     final out = <AutoTracked>[];
     final taken = <String>{};
     final sorted = [...captured]
       ..sort((a, b) => a.postedAt.compareTo(b.postedAt));
     for (final n in sorted) {
       final walletId = links[n.packageName];
-      if (walletId == null) continue;
+      if (walletId == null || n.isMarketing) continue;
       final wallet = ledger.wallets.where((w) => w.id == walletId).firstOrNull;
       if (wallet == null) continue;
       final parsed = PaymentParser.parse(
@@ -150,7 +172,10 @@ abstract final class AutoTrackPlanner {
             t.walletId == walletId &&
             t.type == parsed.type &&
             t.amount == parsed.amount &&
-            t.occurredAt.difference(n.postedAt).abs() <= sameWindow,
+            t.occurredAt.difference(n.postedAt).abs() <=
+                (recurringNotes.contains(t.note)
+                    ? recurringWindow
+                    : sameWindow),
       );
       if (manual.isNotEmpty) {
         taken.add(manual.first.id);

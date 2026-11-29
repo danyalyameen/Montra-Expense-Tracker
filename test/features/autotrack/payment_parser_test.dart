@@ -106,6 +106,20 @@ void main() {
       'Your bill of £30.00 is due on 3 May',
       'Card ending 4321 has been frozen',
       'Your statement is ready',
+      // Promotions from the same bank apps.
+      'Get £20 when you invite a friend to Monzo',
+      'Spend £50 this week and earn £5 cashback',
+      'You could win £1,000 in our prize draw!',
+      'Upgrade to Premium for just £6.99 a month',
+      "You're pre-approved for a loan of £5,000",
+      'Your credit limit can go up to £2,500. Tap to see',
+      r'Black Friday: save $30 at Best Buy with your card',
+      'Get paid up to 2 days early. Switch your salary today',
+      'Invest from £1 with Revolut',
+      'Treat yourself: £10 off at Deliveroo',
+      'Jetzt 50 € Bonus sichern',
+      'Offre spéciale : 20 € offerts',
+      'Pay £4.99/month for Plus',
     ]) {
       test(text, () => expect(parse(text), isNull));
     }
@@ -121,6 +135,10 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('a short promo is not mistaken for a bare amount', () {
+      expect(parse('Get £20', title: 'Monzo', app: 'Monzo'), isNull);
     });
 
     test('a balance alone is not a payment', () {

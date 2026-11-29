@@ -172,6 +172,51 @@ void main() {
     expect(ledger.current.transactions, hasLength(1));
   });
 
+  test('notifications the bank marked as marketing are skipped', () async {
+    platform.pending.add(
+      CapturedNotification(
+        key: 'm',
+        packageName: monzo,
+        appName: 'Monzo',
+        title: '',
+        text: 'Paid £4.50 at Pret',
+        postedAt: DateTime(2026, 11, 29),
+        channel: 'marketing_offers',
+      ),
+    );
+    expect(await cubit.process(), 0);
+  });
+
+  test('a subscription Tilly already recorded is not added again', () async {
+    await ledger.saveRecurring(
+      RecurringRule(
+        id: 'r1',
+        name: 'Netflix',
+        type: TransactionType.expense,
+        amount: const Money(1099, Currency.gbp),
+        walletId: 'w1',
+        categoryId: 'subscriptions',
+        frequency: RecurringFrequency.monthly,
+        nextDue: DateTime(2026, 12, 28),
+      ),
+    );
+    await ledger.saveTransaction(
+      LedgerTransaction(
+        id: 'auto-netflix',
+        type: TransactionType.expense,
+        amount: const Money(1099, Currency.gbp),
+        walletId: 'w1',
+        categoryId: 'subscriptions',
+        note: 'Netflix',
+        occurredAt: DateTime(2026, 11, 28),
+      ),
+    );
+    platform.pending.add(
+      note('Paid £10.99 to NETFLIX.COM', at: DateTime(2026, 11, 29, 9)),
+    );
+    expect(await cubit.process(), 0);
+  });
+
   test('merchant keys ignore store numbers and case', () {
     expect(
       AutoTrackPlanner.merchantKey('TESCO STORES 2041'),

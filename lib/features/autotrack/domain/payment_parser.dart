@@ -42,7 +42,7 @@ abstract final class PaymentParser {
     final body = text.trim().isEmpty ? title : text;
     final all = '$title\n$body';
     final lower = all.toLowerCase();
-    if (_ignore.hasMatch(lower)) return null;
+    if (_ignore.hasMatch(lower) || _promo.hasMatch(lower)) return null;
 
     final amounts = _amounts(all, currency);
     if (amounts.isEmpty) return null;
@@ -70,7 +70,7 @@ abstract final class PaymentParser {
     final minor = payment.minor;
     if (minor <= 0) return null;
 
-    final type = _direction(lower, body.length);
+    final type = _direction(lower, body);
     if (type == null) return null;
 
     final merchant =
@@ -98,6 +98,26 @@ abstract final class PaymentParser {
     r'scheduled for|will be taken|upcoming)\b|%',
   );
 
+  // Marketing: what could happen, not what did. Banks send these from the
+  // same app as real payments ("Get £20 when you invite a friend").
+  static final RegExp _promo = RegExp(
+    r'\b(could|might|up to|earn|win|chance|refer|referral|invite|'
+    r'friend|apply|eligible|pre-?approved|approved for|upgrade|premium|'
+    r'subscribe|trial|free|deal|deals|exclusive|limited time|bonus|'
+    r'reward|rewards|voucher|coupon|discount|sale|black friday|'
+    r'cyber monday|loan|borrow|credit limit|limit increase|overdraft|'
+    r'invest|investing|stocks|crypto|did you know|learn more|find out|'
+    r'tap to|don.t miss|last chance|new feature|now available|introducing|'
+    r'get paid early|switch|unlock|join|treat yourself|save money|'
+    r'save up|start saving|when you|if you|for just|only|per month|'
+    r'a month|/month|/mo\b|from just|starting at)\b'
+    // German, French, Spanish, Italian, Dutch.
+    r'|\b(gewinnen|angebot|rabatt|jetzt|gratis|kostenlos|offre|promo|'
+    r'gagnez|remise|oferta|descuento|gana|offerta|sconto|vinci|'
+    r'aanbieding|korting|winnen)\b',
+    unicode: true,
+  );
+
   static final RegExp _balanceWord = RegExp(
     r'(balance|bal\.?|available|avl\.?)\s*(is|of|now|:)?\s*$',
   );
@@ -123,7 +143,7 @@ abstract final class PaymentParser {
     unicode: true,
   );
 
-  static TransactionType? _direction(String lower, int bodyLength) {
+  static TransactionType? _direction(String lower, String body) {
     final credit = _credit.firstMatch(lower);
     final debit = _debit.firstMatch(lower);
     if (credit != null && debit != null) {
@@ -138,9 +158,12 @@ abstract final class PaymentParser {
     }
     if (credit != null) return TransactionType.income;
     if (debit != null) return TransactionType.expense;
-    // Some apps show only "Pret A Manger" and "£4.50": a short
-    // notification from a linked bank app with just an amount is a spend.
-    return bodyLength <= 40 ? TransactionType.expense : null;
+    // Some apps show only "Pret A Manger" and "£4.50": a body that is
+    // nothing but the amount (and maybe an emoji) is a spend.
+    final rest = body
+        .replaceAll(RegExp(r'[£€$]|\b[A-Z]{3}\b|[\d.,\s]'), '')
+        .replaceAll(RegExp(r'[^\p{L}]', unicode: true), '');
+    return rest.isEmpty ? TransactionType.expense : null;
   }
 
   static final RegExp _merchantAfter = RegExp(

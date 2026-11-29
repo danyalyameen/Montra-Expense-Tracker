@@ -23,6 +23,10 @@ class PaymentListenerService : NotificationListenerService() {
         val watched = AutoTrackStore.watched(this)
         if (!watched.contains(sbn.packageName)) return
         val n = sbn.notification ?: return
+        // The bank app itself marked it as marketing.
+        if (n.category == Notification.CATEGORY_PROMO ||
+            n.category == Notification.CATEGORY_RECOMMENDATION
+        ) return
         // Group summaries and ongoing ones (music, uploads) are not payments.
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
@@ -51,14 +55,25 @@ class PaymentListenerService : NotificationListenerService() {
                 .put("app", app)
                 .put("title", title.take(300))
                 .put("text", text.take(1000))
-                .put("postedAt", sbn.postTime),
+                .put("postedAt", sbn.postTime)
+                .put("category", n.category ?: "")
+                .put(
+                    "channel",
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) n.channelId ?: "" else "",
+                ),
         )
         listener?.invoke()
-        if (listener == null) nudge(app)
+        if (listener == null) nudge()
     }
 
-    /** "Payment spotted in Monzo. Tap to add a category." */
-    private fun nudge(app: String) {
+    /**
+     * One notification for everything waiting, however many payments came
+     * in: "Payment spotted in Monzo" or "3 payments spotted: Monzo, Revolut".
+     */
+    private fun nudge() {
+        val apps = AutoTrackStore.pendingApps(this)
+        if (apps.isEmpty()) return
+        val names = apps.distinct().joinToString(", ")
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -83,8 +98,15 @@ class PaymentListenerService : NotificationListenerService() {
         }
         val notification = builder
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Payment spotted in $app")
-            .setContentText("Open Tilly to record it and pick a category.")
+            .setContentTitle(
+                if (apps.size == 1) "Payment spotted in $names"
+                else "${apps.size} payments spotted: $names",
+            )
+            .setContentText(
+                if (apps.size == 1) "Open Tilly to record it and pick a category."
+                else "Open Tilly to record them and pick categories.",
+            )
+            .setNumber(apps.size)
             .setContentIntent(pending)
             .setAutoCancel(true)
             .build()

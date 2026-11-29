@@ -78,6 +78,8 @@ final class MethodChannelAutoTrack implements AutoTrackPlatform {
           title: (m['title'] as String?) ?? '',
           text: (m['text'] as String?) ?? '',
           postedAt: DateTime.fromMillisecondsSinceEpoch(m['postedAt']! as int),
+          category: (m['category'] as String?) ?? '',
+          channel: (m['channel'] as String?) ?? '',
         ),
     ];
   }
