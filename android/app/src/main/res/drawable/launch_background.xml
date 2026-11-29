@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launch screen for Android 11 and below: the app's own background color,
-     so there is no white flash before the first Flutter frame. -->
+<!-- Launch screen for Android 11 and below: Tilly teal, the first frame of
+     the logo animation, so there is no flash before Flutter draws. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/app_background" />
+    <item android:drawable="@color/brand_splash" />
 </layer-list>

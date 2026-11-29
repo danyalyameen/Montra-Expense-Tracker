@@ -2,4 +2,7 @@
 <resources>
     <!-- Must match AppColors.light.background so launch has no white flash. -->
     <color name="app_background">#F2F3F7</color>
+    <!-- Tilly brand teal: the launch screen, matching the first frame of the
+         logo animation (TillyLogoIntro). -->
+    <color name="brand_splash">#0C7D6D</color>
 </resources>

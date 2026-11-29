@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/config/brand.dart';
+import 'package:expense_tracker/core/design_system/brand/tilly_logo.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
@@ -49,6 +50,7 @@ class App extends StatefulWidget {
     this.analytics = const NoAnalytics(),
     this.subscriptions = const UnavailableSubscriptions(),
     this.cloud = const CloudServices.none(),
+    this.showLogoIntro = false,
     super.key,
   });
 
@@ -64,6 +66,9 @@ class App extends StatefulWidget {
   final Analytics analytics;
   final Subscriptions subscriptions;
   final CloudServices cloud;
+
+  /// The logo animation on a cold start (off in tests).
+  final bool showLogoIntro;
 
   @override
   State<App> createState() => _AppState();
@@ -213,9 +218,12 @@ class _AppState extends State<App> {
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 2,
                   // Locked first, then the one-time analytics question.
-                  child: AppLockGate(
-                    child: AnalyticsConsentGate(
-                      child: child ?? const SizedBox.shrink(),
+                  child: TillyLogoIntro(
+                    enabled: widget.showLogoIntro,
+                    child: AppLockGate(
+                      child: AnalyticsConsentGate(
+                        child: child ?? const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                 ),

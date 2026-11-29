@@ -52,6 +52,7 @@ Future<void> bootstrap() async {
 
   runApp(
     App(
+      showLogoIntro: true,
       config: getIt<AppConfig>(),
       regionDetector: getIt<RegionDetector>(),
       ledgerRepository: getIt<LedgerRepository>(),

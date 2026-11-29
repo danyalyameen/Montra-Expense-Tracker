@@ -119,6 +119,7 @@ Future<GlobalKey> _pumpApp(
   Map<String, String>? settings,
   Subscriptions subscriptions = const UnavailableSubscriptions(),
   CloudServices cloud = const CloudServices.none(),
+  bool logoIntro = false,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -142,6 +143,7 @@ Future<GlobalKey> _pumpApp(
         initialLocation: location,
         subscriptions: subscriptions,
         cloud: cloud,
+        showLogoIntro: logoIntro,
       ),
     ),
   );
@@ -179,6 +181,28 @@ void renderAddMenuFrames() {
       await tester.pump(Duration(milliseconds: ms - elapsed));
       elapsed = ms;
       await _capture(tester, key, 'frame_${ms.toString().padLeft(3, '0')}ms');
+    }
+    await tester.pumpAndSettle();
+  });
+}
+
+/// The logo animation at 30 frames a second, to stitch into a video:
+///   flutter test tool/screenshots/render_logo_intro_frames_test.dart \
+///     --dart-define=SCREENSHOT_DIR=build/screenshots/logo_intro
+///   ffmpeg -framerate 30 -i build/screenshots/logo_intro/f%03d.png \
+///     -pix_fmt yuv420p build/logo_intro.mp4
+void renderLogoIntroFrames() {
+  setUpAll(_loadFonts);
+  _screenshot('logo intro frames', (tester) async {
+    final key = await _pumpApp(
+      tester,
+      size: const Size(390, 844),
+      logoIntro: true,
+      settle: false,
+    );
+    for (var i = 0; i <= 60; i++) {
+      await _capture(tester, key, 'f${i.toString().padLeft(3, '0')}');
+      await tester.pump(const Duration(microseconds: 33333));
     }
     await tester.pumpAndSettle();
   });
