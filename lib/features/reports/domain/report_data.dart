@@ -191,21 +191,9 @@ final class ReportData {
     final daysInMonth = endOfMonth.day;
     final daysLeft = daysInMonth - now.day;
 
-    var income = 0;
-    var bills = 0;
-    for (final rule in ledger.activeRecurring) {
-      if (rule.amount.currency != currency) continue;
-      // Every occurrence not yet recorded up to the end of the month,
-      // including bills already due but not marked paid.
-      for (var due = rule.nextDue; !due.isAfter(endOfMonth);) {
-        if (rule.type == TransactionType.income) {
-          income += rule.amount.minorUnits;
-        } else {
-          bills += rule.amount.minorUnits;
-        }
-        due = rule.nextAfter(due);
-      }
-    }
+    final rest = recurringRestOfMonth(ledger, now, currency);
+    final income = rest.income.minorUnits;
+    final bills = rest.bills.minorUnits;
 
     // Everyday spending: this month's expenses that did not come from a
     // recurring payment (those ids contain '@').
@@ -234,4 +222,29 @@ final class ReportData {
       endOfMonth: endOfMonth,
     );
   }
+}
+
+/// Recurring income and bills not yet recorded from now to the end of
+/// [now]'s month, including bills already due but not marked paid.
+({Money income, Money bills}) recurringRestOfMonth(
+  LedgerState ledger,
+  DateTime now,
+  Currency currency,
+) {
+  final endOfMonth = DateTime(now.year, now.month + 1, 0, 23, 59);
+  var income = 0;
+  var bills = 0;
+  for (final rule in ledger.activeRecurring) {
+    if (rule.amount.currency != currency) continue;
+    for (var due = rule.nextDue; !due.isAfter(endOfMonth);) {
+      if (rule.endsOn != null && due.isAfter(rule.endsOn!)) break;
+      if (rule.type == TransactionType.income) {
+        income += rule.amount.minorUnits;
+      } else {
+        bills += rule.amount.minorUnits;
+      }
+      due = rule.nextAfter(due);
+    }
+  }
+  return (income: Money(income, currency), bills: Money(bills, currency));
 }

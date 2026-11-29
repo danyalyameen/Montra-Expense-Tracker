@@ -38,6 +38,54 @@ final class DriftLedgerRepository implements LedgerRepository {
     _changes.add(_current);
   }
 
+  /// Replaces everything with [snapshot] in one transaction, e.g. when
+  /// restoring a backup: either all of it is restored or nothing changes.
+  @override
+  Future<void> replaceAll(LedgerSnapshot snapshot) => _write(
+    () => _db.transaction(() async {
+      for (final TableInfo<Table, Object?> table in [
+        _db.debtPayments,
+        _db.debts,
+        _db.goalContributions,
+        _db.goals,
+        _db.recurringRules,
+        _db.budgets,
+        _db.transactions,
+        _db.categories,
+        _db.wallets,
+      ]) {
+        await _db.delete(table).go();
+      }
+      for (final w in snapshot.wallets) {
+        await _insertWallet(w);
+      }
+      for (final c in snapshot.categories) {
+        await _insertCategory(c);
+      }
+      for (final t in snapshot.transactions) {
+        await _insertTransaction(t);
+      }
+      for (final b in snapshot.budgets) {
+        await _insertBudget(b);
+      }
+      for (final r in snapshot.recurring) {
+        await _insertRecurring(r);
+      }
+      for (final g in snapshot.goals) {
+        await _insertGoal(g);
+      }
+      for (final c in snapshot.goalContributions) {
+        await _insertGoalContribution(c);
+      }
+      for (final d in snapshot.debts) {
+        await _insertDebt(d);
+      }
+      for (final p in snapshot.debtPayments) {
+        await _insertDebtPayment(p);
+      }
+    }),
+  );
+
   static Money _money(int minor, String code) =>
       Money(minor, Currency.tryParse(code) ?? Currency(code, decimalDigits: 2));
 
@@ -155,23 +203,24 @@ final class DriftLedgerRepository implements LedgerRepository {
   }
 
   @override
-  Future<void> saveTransaction(LedgerTransaction t) => _write(
-    () => _db
-        .into(_db.transactions)
-        .insertOnConflictUpdate(
-          TransactionsCompanion.insert(
-            id: t.id,
-            type: t.type,
-            amountMinor: t.amount.minorUnits,
-            currency: t.amount.currency.code,
-            walletId: t.walletId,
-            toWalletId: Value(t.toWalletId),
-            categoryId: Value(t.categoryId),
-            note: Value(t.note),
-            occurredAt: t.occurredAt,
-          ),
+  Future<void> saveTransaction(LedgerTransaction t) =>
+      _write(() => _insertTransaction(t));
+
+  Future<void> _insertTransaction(LedgerTransaction t) => _db
+      .into(_db.transactions)
+      .insertOnConflictUpdate(
+        TransactionsCompanion.insert(
+          id: t.id,
+          type: t.type,
+          amountMinor: t.amount.minorUnits,
+          currency: t.amount.currency.code,
+          walletId: t.walletId,
+          toWalletId: Value(t.toWalletId),
+          categoryId: Value(t.categoryId),
+          note: Value(t.note),
+          occurredAt: t.occurredAt,
         ),
-  );
+      );
 
   @override
   Future<void> deleteTransaction(String id) => _write(
@@ -179,50 +228,50 @@ final class DriftLedgerRepository implements LedgerRepository {
   );
 
   @override
-  Future<void> saveWallet(Wallet w) => _write(
-    () => _db
-        .into(_db.wallets)
-        .insertOnConflictUpdate(
-          WalletsCompanion.insert(
-            id: w.id,
-            name: w.name,
-            type: w.type,
-            openingMinor: w.openingBalance.minorUnits,
-            currency: w.openingBalance.currency.code,
-          ),
+  Future<void> saveWallet(Wallet w) => _write(() => _insertWallet(w));
+
+  Future<void> _insertWallet(Wallet w) => _db
+      .into(_db.wallets)
+      .insertOnConflictUpdate(
+        WalletsCompanion.insert(
+          id: w.id,
+          name: w.name,
+          type: w.type,
+          openingMinor: w.openingBalance.minorUnits,
+          currency: w.openingBalance.currency.code,
         ),
-  );
+      );
 
   @override
-  Future<void> saveCategory(Category c) => _write(
-    () => _db
-        .into(_db.categories)
-        .insertOnConflictUpdate(
-          CategoriesCompanion.insert(
-            id: c.id,
-            name: c.name,
-            type: c.type,
-            iconKey: c.iconKey,
-            color: c.color,
-          ),
+  Future<void> saveCategory(Category c) => _write(() => _insertCategory(c));
+
+  Future<void> _insertCategory(Category c) => _db
+      .into(_db.categories)
+      .insertOnConflictUpdate(
+        CategoriesCompanion.insert(
+          id: c.id,
+          name: c.name,
+          type: c.type,
+          iconKey: c.iconKey,
+          color: c.color,
         ),
-  );
+      );
 
   @override
-  Future<void> saveBudget(Budget b) => _write(
-    () => _db
-        .into(_db.budgets)
-        .insertOnConflictUpdate(
-          BudgetsCompanion.insert(
-            id: b.id,
-            categoryId: b.categoryId,
-            limitMinor: b.limit.minorUnits,
-            currency: b.limit.currency.code,
-            month: b.month,
-            alertPercent: Value(b.alertPercent),
-          ),
+  Future<void> saveBudget(Budget b) => _write(() => _insertBudget(b));
+
+  Future<void> _insertBudget(Budget b) => _db
+      .into(_db.budgets)
+      .insertOnConflictUpdate(
+        BudgetsCompanion.insert(
+          id: b.id,
+          categoryId: b.categoryId,
+          limitMinor: b.limit.minorUnits,
+          currency: b.limit.currency.code,
+          month: b.month,
+          alertPercent: Value(b.alertPercent),
         ),
-  );
+      );
 
   @override
   Future<void> deleteBudget(String id) => _write(
@@ -230,34 +279,35 @@ final class DriftLedgerRepository implements LedgerRepository {
   );
 
   @override
-  Future<void> saveRecurring(RecurringRule r) => _write(
-    () => _db
-        .into(_db.recurringRules)
-        .insertOnConflictUpdate(
-          RecurringRulesCompanion.insert(
-            id: r.id,
-            name: r.name,
-            type: r.type,
-            amountMinor: r.amount.minorUnits,
-            currency: r.amount.currency.code,
-            walletId: r.walletId,
-            categoryId: Value(r.categoryId),
-            frequency: r.frequency,
-            interval: Value(r.interval),
-            nextDue: r.nextDue,
-            autoPost: Value(r.autoPost),
-            endsOn: Value(r.endsOn),
-            trialEndsOn: Value(r.trialEndsOn),
-            // Stored in the rule's currency; a different one is dropped.
-            previousAmountMinor: Value(
-              r.previousAmount?.currency == r.amount.currency
-                  ? r.previousAmount!.minorUnits
-                  : null,
-            ),
-            priceChangedOn: Value(r.priceChangedOn),
+  Future<void> saveRecurring(RecurringRule r) =>
+      _write(() => _insertRecurring(r));
+
+  Future<void> _insertRecurring(RecurringRule r) => _db
+      .into(_db.recurringRules)
+      .insertOnConflictUpdate(
+        RecurringRulesCompanion.insert(
+          id: r.id,
+          name: r.name,
+          type: r.type,
+          amountMinor: r.amount.minorUnits,
+          currency: r.amount.currency.code,
+          walletId: r.walletId,
+          categoryId: Value(r.categoryId),
+          frequency: r.frequency,
+          interval: Value(r.interval),
+          nextDue: r.nextDue,
+          autoPost: Value(r.autoPost),
+          endsOn: Value(r.endsOn),
+          trialEndsOn: Value(r.trialEndsOn),
+          // Stored in the rule's currency; a different one is dropped.
+          previousAmountMinor: Value(
+            r.previousAmount?.currency == r.amount.currency
+                ? r.previousAmount!.minorUnits
+                : null,
           ),
+          priceChangedOn: Value(r.priceChangedOn),
         ),
-  );
+      );
 
   @override
   Future<void> deleteRecurring(String id) => _write(
@@ -265,22 +315,22 @@ final class DriftLedgerRepository implements LedgerRepository {
   );
 
   @override
-  Future<void> saveGoal(Goal g) => _write(
-    () => _db
-        .into(_db.goals)
-        .insertOnConflictUpdate(
-          GoalsCompanion.insert(
-            id: g.id,
-            name: g.name,
-            targetMinor: g.target.minorUnits,
-            currency: g.target.currency.code,
-            iconKey: g.iconKey,
-            color: g.color,
-            createdAt: g.createdAt,
-            targetDate: Value(g.targetDate),
-          ),
+  Future<void> saveGoal(Goal g) => _write(() => _insertGoal(g));
+
+  Future<void> _insertGoal(Goal g) => _db
+      .into(_db.goals)
+      .insertOnConflictUpdate(
+        GoalsCompanion.insert(
+          id: g.id,
+          name: g.name,
+          targetMinor: g.target.minorUnits,
+          currency: g.target.currency.code,
+          iconKey: g.iconKey,
+          color: g.color,
+          createdAt: g.createdAt,
+          targetDate: Value(g.targetDate),
         ),
-  );
+      );
 
   @override
   Future<void> deleteGoal(String id) => _write(
@@ -293,37 +343,38 @@ final class DriftLedgerRepository implements LedgerRepository {
   );
 
   @override
-  Future<void> saveGoalContribution(GoalContribution c) => _write(
-    () => _db
-        .into(_db.goalContributions)
-        .insertOnConflictUpdate(
-          GoalContributionsCompanion.insert(
-            id: c.id,
-            goalId: c.goalId,
-            amountMinor: c.amount.minorUnits,
-            currency: c.amount.currency.code,
-            date: c.date,
-          ),
+  Future<void> saveGoalContribution(GoalContribution c) =>
+      _write(() => _insertGoalContribution(c));
+
+  Future<void> _insertGoalContribution(GoalContribution c) => _db
+      .into(_db.goalContributions)
+      .insertOnConflictUpdate(
+        GoalContributionsCompanion.insert(
+          id: c.id,
+          goalId: c.goalId,
+          amountMinor: c.amount.minorUnits,
+          currency: c.amount.currency.code,
+          date: c.date,
         ),
-  );
+      );
 
   @override
-  Future<void> saveDebt(Debt d) => _write(
-    () => _db
-        .into(_db.debts)
-        .insertOnConflictUpdate(
-          DebtsCompanion.insert(
-            id: d.id,
-            person: d.person,
-            direction: d.direction,
-            amountMinor: d.amount.minorUnits,
-            currency: d.amount.currency.code,
-            date: d.date,
-            dueDate: Value(d.dueDate),
-            note: Value(d.note),
-          ),
+  Future<void> saveDebt(Debt d) => _write(() => _insertDebt(d));
+
+  Future<void> _insertDebt(Debt d) => _db
+      .into(_db.debts)
+      .insertOnConflictUpdate(
+        DebtsCompanion.insert(
+          id: d.id,
+          person: d.person,
+          direction: d.direction,
+          amountMinor: d.amount.minorUnits,
+          currency: d.amount.currency.code,
+          date: d.date,
+          dueDate: Value(d.dueDate),
+          note: Value(d.note),
         ),
-  );
+      );
 
   @override
   Future<void> deleteDebt(String id) => _write(
@@ -336,17 +387,18 @@ final class DriftLedgerRepository implements LedgerRepository {
   );
 
   @override
-  Future<void> saveDebtPayment(DebtPayment p) => _write(
-    () => _db
-        .into(_db.debtPayments)
-        .insertOnConflictUpdate(
-          DebtPaymentsCompanion.insert(
-            id: p.id,
-            debtId: p.debtId,
-            amountMinor: p.amount.minorUnits,
-            currency: p.amount.currency.code,
-            date: p.date,
-          ),
+  Future<void> saveDebtPayment(DebtPayment p) =>
+      _write(() => _insertDebtPayment(p));
+
+  Future<void> _insertDebtPayment(DebtPayment p) => _db
+      .into(_db.debtPayments)
+      .insertOnConflictUpdate(
+        DebtPaymentsCompanion.insert(
+          id: p.id,
+          debtId: p.debtId,
+          amountMinor: p.amount.minorUnits,
+          currency: p.amount.currency.code,
+          date: p.date,
         ),
-  );
+      );
 }

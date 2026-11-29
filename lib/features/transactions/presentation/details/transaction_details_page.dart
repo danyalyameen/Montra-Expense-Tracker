@@ -214,12 +214,30 @@ class TransactionDetailsPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xxl),
-                  AppButton(
-                    label: 'Edit',
-                    icon: AppIcons.edit,
-                    expanded: true,
-                    onPressed: () =>
-                        context.push(AppRoutes.editTransaction(t.id)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          label: 'Add again',
+                          icon: AppIcons.duplicate,
+                          variant: AppButtonVariant.tonal,
+                          expanded: true,
+                          onPressed: () => context.push(
+                            AppRoutes.addTransaction(t.type, from: t.id),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: AppButton(
+                          label: 'Edit',
+                          icon: AppIcons.edit,
+                          expanded: true,
+                          onPressed: () =>
+                              context.push(AppRoutes.editTransaction(t.id)),
+                        ),
+                      ),
+                    ],
                   ),
                   SizedBox(height: MediaQuery.paddingOf(context).bottom + 32),
                 ],

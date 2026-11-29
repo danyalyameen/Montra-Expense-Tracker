@@ -12,6 +12,9 @@ abstract interface class LedgerRepository {
   Stream<LedgerSnapshot> watch();
 
   Future<void> saveTransaction(LedgerTransaction transaction);
+
+  /// Replaces all data at once, e.g. when restoring a backup.
+  Future<void> replaceAll(LedgerSnapshot snapshot);
   Future<void> deleteTransaction(String id);
 
   Future<void> saveWallet(Wallet wallet);

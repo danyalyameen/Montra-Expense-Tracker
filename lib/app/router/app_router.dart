@@ -1,6 +1,7 @@
 import 'package:expense_tracker/features/dev/presentation/component_gallery_page.dart';
 import 'package:expense_tracker/features/home/presentation/home_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
+import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/planning/presentation/create_budget_page.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:expense_tracker/features/profile/presentation/profile_page.dart';
@@ -13,6 +14,7 @@ import 'package:expense_tracker/features/transactions/presentation/details/trans
 import 'package:expense_tracker/features/transactions/presentation/search/search_page.dart';
 import 'package:expense_tracker/features/transactions/presentation/transactions_page.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,7 +30,8 @@ abstract final class AppRoutes {
 
   static String planSection(PlanningSection section) =>
       '/plan?section=${section.name}';
-  static String addTransaction(TransactionType type) => '/add/${type.name}';
+  static String addTransaction(TransactionType type, {String? from}) =>
+      from == null ? '/add/${type.name}' : '/add/${type.name}?from=$from';
   static String transactionDetails(String id) => '/transaction/$id';
   static String editTransaction(String id) => '/transaction/$id/edit';
   static String report(DateTime month) =>
@@ -109,6 +112,9 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
             type: TransactionType.values.firstWhere(
               (t) => t.name == state.pathParameters['type'],
               orElse: () => TransactionType.expense,
+            ),
+            template: context.read<LedgerCubit>().state.transactionById(
+              state.uri.queryParameters['from'],
             ),
           ),
         ),

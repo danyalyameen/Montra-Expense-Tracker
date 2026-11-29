@@ -157,6 +157,15 @@ void main() {
       expect(find.bySemanticsLabel('-Rs\u00A012.50'), findsWidgets);
     });
 
+    testWidgets('recent categories are one tap away', (tester) async {
+      await tester.pumpApp(ledger: sampleLedger());
+      await openAddExpense(tester);
+      await tester.tap(find.bySemanticsLabel('Use Food & Drinks'));
+      await tester.pumpAndSettle();
+      expect(find.text('Food & Drinks'), findsWidgets); // in the picker field
+      expect(find.text('Category'), findsNothing);
+    });
+
     testWidgets('explains what is missing instead of saving', (tester) async {
       final ledger = await tester.pumpApp();
       await openAddExpense(tester);

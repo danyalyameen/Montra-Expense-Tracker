@@ -46,7 +46,8 @@ final class LedgerState extends Equatable {
     return null;
   }
 
-  LedgerTransaction? transactionById(String id) {
+  LedgerTransaction? transactionById(String? id) {
+    if (id == null) return null;
     for (final transaction in snapshot.transactions) {
       if (transaction.id == id) return transaction;
     }
@@ -57,6 +58,35 @@ final class LedgerState extends Equatable {
     for (final category in snapshot.categories)
       if (category.type == type) category,
   ];
+
+  /// The [type]'s categories used most in the 60 days before [now], most
+  /// used first: one-tap choices when adding a transaction.
+  List<Category> frequentCategories(
+    TransactionType type,
+    DateTime now, {
+    int limit = 4,
+  }) {
+    final since = now.subtract(const Duration(days: 60));
+    final counts = <String, int>{};
+    for (final t in snapshot.transactions) {
+      final id = t.categoryId;
+      if (t.type != type || id == null || t.occurredAt.isBefore(since)) {
+        continue;
+      }
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    final ids = counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    return [for (final id in ids.take(limit)) ?categoryById(id)];
+  }
+
+  /// The wallet the latest [type] transaction used, if it still exists.
+  Wallet? lastWalletFor(TransactionType type) {
+    for (final t in snapshot.transactions) {
+      if (t.type == type) return walletById(t.walletId);
+    }
+    return null;
+  }
 
   /// Total across all wallets in [currency]. Amounts in other currencies are
   /// left out until multi-currency conversion arrives.
@@ -418,6 +448,10 @@ class LedgerCubit extends Cubit<LedgerState> {
 
   /// Saves [rule]. A new amount on an existing rule is remembered as a
   /// price change, so quiet subscription price rises get noticed.
+  /// Replaces every record with [snapshot] (restoring a backup).
+  Future<void> replaceAll(LedgerSnapshot snapshot) =>
+      _repository.replaceAll(snapshot);
+
   Future<void> saveRecurring(RecurringRule rule, {DateTime? now}) {
     final existing = state.snapshot.recurring
         .where((r) => r.id == rule.id)

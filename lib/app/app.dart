@@ -9,6 +9,7 @@ import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/recurring_autopost.dart';
@@ -17,9 +18,11 @@ import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart'
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:quick_actions/quick_actions.dart';
 
 class App extends StatefulWidget {
   const App({
@@ -58,6 +61,28 @@ class _AppState extends State<App> {
     _reminderTaps = widget.reminderScheduler.taps.listen(
       (_) => _router.go(AppRoutes.planSection(PlanningSection.recurring)),
     );
+    unawaited(_setUpShortcuts());
+  }
+
+  /// Long-pressing the app icon offers Add expense, Add income and
+  /// Transfer, straight to the form.
+  Future<void> _setUpShortcuts() async {
+    const shortcuts = QuickActions();
+    try {
+      await shortcuts.initialize((action) {
+        final type = TransactionType.values.asNameMap()[action];
+        if (type != null) {
+          unawaited(_router.push(AppRoutes.addTransaction(type)));
+        }
+      });
+      await shortcuts.setShortcutItems(const [
+        ShortcutItem(type: 'expense', localizedTitle: 'Add expense'),
+        ShortcutItem(type: 'income', localizedTitle: 'Add income'),
+        ShortcutItem(type: 'transfer', localizedTitle: 'Transfer'),
+      ]);
+    } on MissingPluginException {
+      // Tests, and platforms without app shortcuts.
+    }
   }
 
   @override
@@ -73,6 +98,7 @@ class _AppState extends State<App> {
       providers: [
         RepositoryProvider.value(value: widget.config),
         RepositoryProvider.value(value: widget.fileSharer),
+        RepositoryProvider.value(value: widget.settings),
       ],
       child: MultiBlocProvider(
         providers: [

@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Hands a generated file to the system share sheet, so the user can save
-/// it, email it or open it in another app.
+/// it, email it or open it in another app, and opens a file the user picks.
 abstract interface class FileSharer {
+  /// Lets the user pick a file with one of [extensions] and returns its
+  /// text, or `null` if they cancel.
+  Future<String?> pickText({required List<String> extensions});
+
   /// [origin] is where the share popover points on iPad.
   Future<void> shareText({
     required String fileName,
@@ -17,6 +22,16 @@ abstract interface class FileSharer {
 
 class SharePlusFileSharer implements FileSharer {
   const SharePlusFileSharer();
+
+  @override
+  Future<String?> pickText({required List<String> extensions}) async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: extensions,
+    );
+    if (file == null) return null;
+    return utf8.decode(await file.readAsBytes(), allowMalformed: true);
+  }
 
   @override
   Future<void> shareText({

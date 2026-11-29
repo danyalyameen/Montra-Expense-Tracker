@@ -9,6 +9,7 @@ import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/features/backup/presentation/backup_actions.dart';
 import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
@@ -173,6 +174,20 @@ class ProfilePage extends StatelessWidget {
         GroupedSection(
           header: 'Data',
           children: [
+            GroupedRow(
+              icon: AppIcons.backup,
+              title: 'Back up',
+              subtitle: 'Save everything to one file, for a new phone',
+              showChevron: true,
+              onTap: () => backUp(context),
+            ),
+            GroupedRow(
+              icon: AppIcons.restore,
+              title: 'Restore from backup',
+              subtitle: 'Replace what is on this phone with a backup',
+              showChevron: true,
+              onTap: () => restoreBackup(context),
+            ),
             GroupedRow(
               icon: AppIcons.export,
               title: 'Export data',

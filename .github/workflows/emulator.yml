@@ -29,12 +29,14 @@ jobs:
             id: pixel6-api35
             api: 35
             profile: pixel_6
+            gpu: swangle_indirect
             font_scale: "1.0"
             night: "no"
           - name: Small phone, Android 10, dark, largest text
             id: small-api29-dark-large-text
             api: 29
             profile: Nexus 5
+            gpu: swiftshader_indirect
             font_scale: "2.0"
             night: "yes"
     steps:
@@ -53,6 +55,13 @@ jobs:
 
       - run: flutter pub get
 
+      # Built before the emulator starts, and Gradle stopped, so the build
+      # does not compete with the emulator for memory.
+      - name: Build the test app
+        run: |
+          flutter build apk --debug -t integration_test/app_flow_test.dart --dart-define-from-file=env/dev.example.json
+          (cd android && ./gradlew --stop)
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -66,12 +75,16 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: ${{ matrix.profile }}
+          ram-size: 4096M
+          cores: 4
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           script: |
+            mkdir -p screenshots
+            nohup adb logcat -v time > screenshots/logcat.txt 2>&1 &
             adb shell settings put system font_scale ${{ matrix.font_scale }}
             adb shell cmd uimode night ${{ matrix.night }}
-            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_flow_test.dart --dart-define-from-file=env/dev.example.json
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_flow_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk
 
       - uses: actions/upload-artifact@v4
         if: always()

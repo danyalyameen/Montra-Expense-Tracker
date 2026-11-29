@@ -4,6 +4,7 @@ import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
+import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
 import 'package:expense_tracker/core/design_system/feedback/celebration.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
@@ -29,10 +30,18 @@ import 'package:material_ui/material_ui.dart';
 /// category, description, wallet and date. With [existing], the same screen
 /// edits that transaction.
 class AddTransactionPage extends StatelessWidget {
-  const AddTransactionPage({required this.type, this.existing, super.key});
+  const AddTransactionPage({
+    required this.type,
+    this.existing,
+    this.template,
+    super.key,
+  });
 
   final TransactionType type;
   final LedgerTransaction? existing;
+
+  /// "Add again": starts from this transaction's details as a new one.
+  final LedgerTransaction? template;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +51,7 @@ class AddTransactionPage extends StatelessWidget {
         ledger: context.read<LedgerCubit>(),
         currency: () => context.read<CurrencyCubit>().state.currency,
         existing: existing,
+        template: template,
       ),
       child: const _AddTransactionView(),
     );
@@ -320,6 +330,14 @@ class _FormSheet extends StatelessWidget {
                     if (id != null) cubit.categorySelected(id);
                   },
                 ),
+                _FrequentCategories(
+                  categories: ledger.frequentCategories(
+                    state.type,
+                    DateTime.now(),
+                  ),
+                  selectedId: state.categoryId,
+                  onSelected: cubit.categorySelected,
+                ),
                 const SizedBox(height: AppSpacing.md),
               ],
               AppTextField(
@@ -417,6 +435,79 @@ class _TransferWallets extends StatelessWidget {
         ),
         if (error != null) FieldError(error!),
       ],
+    );
+  }
+}
+
+/// The categories used most lately, one tap away.
+class _FrequentCategories extends StatelessWidget {
+  const _FrequentCategories({
+    required this.categories,
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final List<Category> categories;
+  final String? selectedId;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    if (categories.isEmpty) return const SizedBox.shrink();
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final category in categories)
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: Semantics(
+                  selected: category.id == selectedId,
+                  child: PressableScale(
+                    onPressed: () => onSelected(category.id),
+                    semanticLabel: 'Use ${category.name}',
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.xs,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: category.id == selectedId
+                            ? colors.accent.withValues(alpha: 0.14)
+                            : colors.backgroundElevated,
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        border: Border.all(
+                          color: category.id == selectedId
+                              ? colors.accent
+                              : colors.separator,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CategoryTile.forCategory(category, size: 26),
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(
+                            category.name,
+                            style: context.textStyles.footnote.copyWith(
+                              color: colors.label,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

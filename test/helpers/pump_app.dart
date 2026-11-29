@@ -139,7 +139,13 @@ extension PumpApp on WidgetTester {
 
 /// Records what would have gone to the share sheet.
 class FakeFileSharer implements FileSharer {
-  const FakeFileSharer([this.shared]);
+  const FakeFileSharer([this.shared, this.picked]);
+
+  /// What the user "picks" when the app opens a file.
+  final String? picked;
+
+  @override
+  Future<String?> pickText({required List<String> extensions}) async => picked;
 
   /// Receives each shared file; `null` ignores them.
   final List<({String fileName, String content, String mimeType})>? shared;

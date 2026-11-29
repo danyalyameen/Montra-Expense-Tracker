@@ -1,5 +1,6 @@
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/design_system/components/amount_text.dart';
+import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
 import 'package:expense_tracker/core/design_system/components/page_scaffold.dart';
 import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
@@ -10,6 +11,7 @@ import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/features/home/domain/safe_to_spend.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
@@ -53,6 +55,11 @@ class HomePage extends StatelessWidget {
         _BalanceBlock(ready: ledger.ready, balance: ledger.balance(currency)),
         const SizedBox(height: AppSpacing.xxl),
         _IncomeExpenseCards(totals: ledger.totalsForMonth(today, currency)),
+        _SafeToSpendCard(
+          safe: ledger.ready
+              ? SafeToSpend.compute(ledger, today, currency)
+              : null,
+        ),
         _UpcomingPayments(ledger: ledger, now: today),
         const SizedBox(height: AppSpacing.xxxl),
         SectionHeader(
@@ -207,6 +214,82 @@ class _IncomeExpenseCards extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Safe to spend today": what is left per day this month once bills and
+/// goal savings are covered. Hidden until there is income to plan with.
+class _SafeToSpendCard extends StatelessWidget {
+  const _SafeToSpendCard({required this.safe});
+
+  final SafeToSpend? safe;
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = this.safe;
+    if (safe == null) return const SizedBox.shrink();
+    final colors = context.colors;
+    final styles = context.textStyles;
+    final days = safe.daysLeft == 1
+        ? 'last day'
+        : '${safe.daysLeft} days to go';
+    final committed = [
+      if (safe.bills.isPositive) 'bills',
+      if (safe.goals.isPositive) 'goals',
+    ].join(' and ');
+    final after = committed.isEmpty ? '' : ' after $committed';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: PressableScale(
+        onPressed: () => context.push(AppRoutes.report(DateTime.now())),
+        haptic: false,
+        semanticLabel: safe.isOver
+            ? 'Over plan by ${(-safe.leftThisMonth).format()} this month'
+            : 'Safe to spend today, ${safe.perDay.format()}',
+        child: GlassSurface(
+          borderRadius: BorderRadius.circular(AppRadii.xl),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              CategoryTile(
+                icon: safe.isOver ? AppIcons.priceUp : AppIcons.savings,
+                color: safe.isOver ? colors.expense : colors.income,
+                size: 44,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      safe.isOver
+                          ? 'Over plan this month'
+                          : 'Safe to spend today',
+                      style: styles.footnote,
+                    ),
+                    AmountText(
+                      safe.isOver ? -safe.leftThisMonth : safe.perDay,
+                      style: styles.title2.copyWith(
+                        fontFeatures: styles.amount.fontFeatures,
+                        color: safe.isOver ? colors.expense : colors.label,
+                      ),
+                    ),
+                    Text(
+                      safe.isOver
+                          ? 'Your bills and goals need more than is left'
+                          : '${safe.leftThisMonth.format()} left$after, $days',
+                      style: styles.caption,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(AppIcons.forward, size: 18, color: colors.labelTertiary),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

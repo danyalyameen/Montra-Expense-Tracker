@@ -92,15 +92,18 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
     required LedgerCubit ledger,
     required this._currency,
     LedgerTransaction? existing,
+    LedgerTransaction? template,
     DateTime Function()? clock,
   }) : _ledger = ledger,
        _existing = existing,
        _id = existing?.id ?? const Uuid().v4(),
        _clock = clock ?? DateTime.now,
        super(
-         existing == null
-             ? _initialState(type, ledger.state)
-             : _editState(existing),
+         existing != null
+             ? _editState(existing)
+             : template != null
+             ? _templateState(template)
+             : _initialState(type, ledger.state),
        );
 
   final LedgerCubit _ledger;
@@ -119,14 +122,28 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
     LedgerState ledger,
   ) {
     final wallets = ledger.wallets;
+    // The wallet last used for this kind of transaction, else the first.
+    final wallet =
+        ledger.lastWalletFor(type) ?? (wallets.isEmpty ? null : wallets.first);
     return AddTransactionState(
       type: type,
-      walletId: wallets.isEmpty ? null : wallets.first.id,
-      toWalletId: type == TransactionType.transfer && wallets.length > 1
-          ? wallets[1].id
+      walletId: wallet?.id,
+      toWalletId: type == TransactionType.transfer
+          ? wallets.where((w) => w.id != wallet?.id).firstOrNull?.id
           : null,
     );
   }
+
+  /// "Add again": the same details, a new transaction dated now.
+  static AddTransactionState _templateState(LedgerTransaction t) =>
+      AddTransactionState(
+        type: t.type,
+        amountText: t.amount.toInputString(),
+        categoryId: t.categoryId,
+        walletId: t.walletId,
+        toWalletId: t.toWalletId,
+        note: t.note,
+      );
 
   static AddTransactionState _editState(LedgerTransaction t) =>
       AddTransactionState(

@@ -175,4 +175,40 @@ void main() {
       DateTime(2026, 11, 3, 10),
     );
   });
+
+  test('Add again starts from a transaction, as a new one dated now', () async {
+    ledger = LedgerCubit(
+      InMemoryLedgerRepository(seed: sampleLedger(currency: Currency.pkr)),
+    );
+    await Future<void>.delayed(Duration.zero);
+    final groceries = ledger.state.transactionById('t-food')!;
+    final cubit = AddTransactionCubit(
+      type: groceries.type,
+      ledger: ledger,
+      currency: () => Currency.pkr,
+      template: groceries,
+      clock: () => DateTime(2026, 11, 28, 10),
+    );
+    expect(cubit.isEditing, isFalse);
+    expect(cubit.state.amountText, '45');
+    expect(cubit.state.categoryId, 'food');
+    expect(cubit.state.note, 'Groceries');
+    expect(cubit.state.occurredAt, isNull);
+
+    expect(await cubit.submit(), isTrue);
+    final copies = ledger.repository.current.transactions.where(
+      (t) => t.note == 'Groceries',
+    );
+    expect(copies, hasLength(2));
+    expect(copies.map((t) => t.id).toSet(), hasLength(2));
+  });
+
+  test('a new transaction starts in the wallet last used for it', () async {
+    final cubit = await build(
+      TransactionType.income,
+      seed: sampleLedger(currency: Currency.pkr),
+    );
+    // The sample salary went to the bank, not the first wallet (cash).
+    expect(cubit.state.walletId, 'bank');
+  });
 }
