@@ -429,8 +429,8 @@ class _Tips extends StatelessWidget {
         ),
         tip(
           'If the bank app is locked by your phone or kept in Private '
-          'space, its notifications reach Tilly only after you unlock it. '
-          'They are still recorded at the time they happened.',
+          'space, its notifications reach Tilly only after you unlock it, '
+          'and get the time of the unlock. Check the date in Review.',
         ),
         tip(
           'Banks that do not notify for subscriptions or salary: add them '
