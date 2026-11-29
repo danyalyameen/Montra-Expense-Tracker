@@ -9,9 +9,11 @@ on:
     branches: [main, "claude/**"]
   workflow_dispatch:
 
+# A run takes 20+ minutes on the software GPU, so a new push waits for the
+# running one instead of cancelling it (only the latest waiting run is kept).
 concurrency:
   group: emulator-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: "3.50.1"
