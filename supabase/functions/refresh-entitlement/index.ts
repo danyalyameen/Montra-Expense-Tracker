@@ -9,6 +9,22 @@ Deno.serve(async (req) => {
   const user = await caller(req);
   if (!user) return json(401, { error: "sign in first" });
 
+  // At most one store lookup per account every 15 seconds, so a client
+  // cannot burn through the RevenueCat API quota by calling in a loop.
+  const { data: recent } = await admin()
+    .from("entitlements")
+    .select("pro_until, updated_at")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (
+    recent?.updated_at &&
+    Date.now() - new Date(recent.updated_at).getTime() < 15_000
+  ) {
+    const pro = recent.pro_until != null &&
+      new Date(recent.pro_until).getTime() > Date.now();
+    return json(200, { pro, cached: true });
+  }
+
   const res = await fetch(
     `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(user.id)}`,
     {
