@@ -301,6 +301,8 @@ void main() {
       expect(find.text('PKR'), findsOneWidget);
       expect(find.text('Pakistani Rupee, set for your region'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Currency'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Currency'));
       await tester.pumpAndSettle();
       expect(find.text('Suggested for your region'), findsOneWidget);

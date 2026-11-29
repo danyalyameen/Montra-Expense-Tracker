@@ -16,6 +16,7 @@ import 'package:expense_tracker/core/security/app_lock_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/backup/presentation/backup_actions.dart';
 import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
+import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
 import 'package:expense_tracker/features/reminders/presentation/daily_review_cubit.dart';
@@ -199,6 +200,13 @@ class ProfilePage extends StatelessWidget {
               subtitle: 'Add your own, rename or recolor them',
               showChevron: true,
               onTap: () => context.push(AppRoutes.categories),
+            ),
+            GroupedRow(
+              icon: AppIcons.restore,
+              title: 'Import from your bank',
+              subtitle: 'A statement file: CSV, OFX, QFX or QIF',
+              showChevron: true,
+              onTap: () => context.push(ImportPage.route),
             ),
             if (context.select<AutoTrackCubit, bool>((c) => c.state.supported))
               BlocBuilder<AutoTrackCubit, AutoTrackState>(

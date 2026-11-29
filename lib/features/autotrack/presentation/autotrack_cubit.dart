@@ -200,16 +200,35 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
     return planned.length;
   }
 
-  /// How long an auto-filled payment waits to be checked.
-  static const Duration keepFilled = Duration(days: 14);
+  /// Saves imported statement lines and lists them for a check, like
+  /// captured payments: learned and guessed ones under Auto-filled, the
+  /// rest under Needs category.
+  Future<void> addImported(List<AutoTracked> items) async {
+    final review = {...state.review};
+    final filled = {...state.filled};
+    for (final p in items) {
+      await _ledger.saveTransaction(p.transaction);
+      final key = p.merchantKey ?? '';
+      switch (p.filledBy) {
+        case FilledBy.none:
+          review[p.transaction.id] = key;
+        case FilledBy.learned:
+          filled[p.transaction.id] = 'learned:$key';
+        case FilledBy.guessed:
+          filled[p.transaction.id] = 'guessed:$key';
+      }
+    }
+    await _store.saveReview(review);
+    await _store.saveFilled(filled);
+    if (!isClosed) emit(state.copyWith(review: review, filled: filled));
+  }
 
-  /// [filled] without payments that are gone or older than [keepFilled].
+  /// Learned merchant rules, for the import preview.
+  Map<String, String> get rules => _store.rules;
+
+  /// [filled] without payments that have since been deleted.
   Map<String, String> _pruned(Map<String, String> filled) {
-    final since = DateTime.now().subtract(keepFilled);
-    final live = {
-      for (final t in _ledger.current.transactions)
-        if (t.occurredAt.isAfter(since)) t.id,
-    };
+    final live = {for (final t in _ledger.current.transactions) t.id};
     return {
       for (final e in filled.entries)
         if (live.contains(e.key)) e.key: e.value,

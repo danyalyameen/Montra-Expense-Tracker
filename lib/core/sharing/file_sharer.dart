@@ -30,7 +30,13 @@ class SharePlusFileSharer implements FileSharer {
       allowedExtensions: extensions,
     );
     if (file == null) return null;
-    return utf8.decode(await file.readAsBytes(), allowMalformed: true);
+    final bytes = await file.readAsBytes();
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      // Older European bank exports are often Latin-1 / Windows-1252.
+      return latin1.decode(bytes);
+    }
   }
 
   @override

@@ -10,6 +10,7 @@ import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
+import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
@@ -116,6 +117,12 @@ class _TransactionsView extends StatelessWidget {
                     label: 'Clear filter',
                     variant: AppButtonVariant.tonal,
                     onPressed: context.read<TransactionsFilterCubit>().reset,
+                  )
+                : ledger.transactions.isEmpty
+                ? AppButton(
+                    label: 'Import transactions',
+                    icon: AppIcons.restore,
+                    onPressed: () => context.push(ImportPage.route),
                   )
                 : null,
           )

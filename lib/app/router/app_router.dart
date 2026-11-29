@@ -2,6 +2,7 @@ import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.d
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_review_page.dart';
 import 'package:expense_tracker/features/dev/presentation/component_gallery_page.dart';
 import 'package:expense_tracker/features/home/presentation/home_page.dart';
+import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/planning/presentation/create_budget_page.dart';
@@ -156,6 +157,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
             source: state.uri.queryParameters['from'] ?? 'profile',
           ),
         ),
+      ),
+      GoRoute(
+        path: ImportPage.route,
+        pageBuilder: (context, state) =>
+            const MaterialPage(fullscreenDialog: true, child: ImportPage()),
       ),
       GoRoute(
         path: AutoTrackPage.reviewRoute,

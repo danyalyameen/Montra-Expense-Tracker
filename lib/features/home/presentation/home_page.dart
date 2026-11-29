@@ -1,5 +1,6 @@
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/design_system/components/amount_text.dart';
+import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
 import 'package:expense_tracker/core/design_system/components/page_scaffold.dart';
@@ -14,6 +15,7 @@ import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
 import 'package:expense_tracker/features/home/domain/safe_to_spend.dart';
+import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
@@ -80,10 +82,17 @@ class HomePage extends StatelessWidget {
             ],
           )
         else if (recent.isEmpty)
-          const EmptyState(
+          EmptyState(
             icon: AppIcons.transactions,
             title: 'No transactions yet',
-            message: 'Tap + to add your first expense or income.',
+            message:
+                'Bring in your past transactions from your bank to see where '
+                'your money goes, or tap + to add one.',
+            action: AppButton(
+              label: 'Import transactions',
+              icon: AppIcons.restore,
+              onPressed: () => context.push(ImportPage.route),
+            ),
           )
         else
           GlassList(

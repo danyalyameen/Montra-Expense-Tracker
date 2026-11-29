@@ -26,6 +26,9 @@ is deleted from the phone's queue as soon as the payment is recorded. You
 can unlink an app or remove notification access in Android settings at any
 time.
 
+Bank statements you import (CSV, OFX, QFX, QIF) are read on your phone;
+the file is never uploaded.
+
 Backups and CSV exports are files you create and send wherever you choose
 (Files, Drive, email). We never receive them.
 
