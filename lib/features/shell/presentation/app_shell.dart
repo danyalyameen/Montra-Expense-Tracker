@@ -16,7 +16,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Top-level navigation in the original app's layout: Home, Transactions,
-/// a central add button (Income, Expense, Transfer), Budget, Profile.
+/// a central add button (Income, Expense, Transfer), Plan (budgets, goals,
+/// recurring payments, debts), Profile.
 ///
 /// Phones get a floating liquid-glass tab bar; tablets and landscape get a
 /// navigation rail with the add button at the top.
@@ -37,9 +38,9 @@ class AppShell extends StatefulWidget {
       selectedIcon: AppIcons.transactionsSelected,
     ),
     TabDestination(
-      label: 'Budget',
-      icon: AppIcons.budgets,
-      selectedIcon: AppIcons.budgetsSelected,
+      label: 'Plan',
+      icon: AppIcons.plan,
+      selectedIcon: AppIcons.planSelected,
     ),
     TabDestination(
       label: 'Profile',

@@ -6,7 +6,6 @@ import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
-import 'package:expense_tracker/core/design_system/components/page_scaffold.dart';
 import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/motion/motion.dart';
@@ -23,16 +22,16 @@ import 'package:go_router/go_router.dart';
 
 /// Monthly budgets per category, as in the original app: a month switcher,
 /// one card per budget with what is left, and a button to create one.
-class BudgetPage extends StatefulWidget {
-  const BudgetPage({this.now, super.key});
+class BudgetSection extends StatefulWidget {
+  const BudgetSection({this.now, super.key});
 
   final DateTime? now;
 
   @override
-  State<BudgetPage> createState() => _BudgetPageState();
+  State<BudgetSection> createState() => _BudgetSectionState();
 }
 
-class _BudgetPageState extends State<BudgetPage> {
+class _BudgetSectionState extends State<BudgetSection> {
   late DateTime _month = monthOf(widget.now ?? DateTime.now());
 
   void _create() => unawaited(context.push(AppRoutes.createBudget(_month)));
@@ -42,8 +41,8 @@ class _BudgetPageState extends State<BudgetPage> {
     final ledger = context.watch<LedgerCubit>().state;
     final budgets = ledger.budgetsForMonth(_month);
 
-    return PageScaffold(
-      title: 'Budget',
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MonthSwitcher(
           month: _month,

@@ -3,6 +3,7 @@ import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_colors.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A tappable field that opens a picker: leading visual, the chosen value
@@ -65,6 +66,47 @@ class PickerField extends StatelessWidget {
         ),
         if (hasError) FieldError(error!),
       ],
+    );
+  }
+}
+
+/// A [PickerField] that opens the system date picker.
+class DateField extends StatelessWidget {
+  const DateField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.firstDate,
+    this.lastDate,
+    this.error,
+    super.key,
+  });
+
+  final String label;
+  final DateTime? value;
+  final ValueChanged<DateTime> onChanged;
+  final DateTime? firstDate;
+  final DateTime? lastDate;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return PickerField(
+      label: label,
+      value: value == null ? null : DateFormat.yMMMd().format(value!),
+      error: error,
+      leading: Icon(AppIcons.calendar, color: colors.accent, size: 22),
+      onTap: () async {
+        final now = DateTime.now();
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: value ?? now,
+          firstDate: firstDate ?? DateTime(now.year - 5),
+          lastDate: lastDate ?? DateTime(now.year + 30),
+        );
+        if (picked != null) onChanged(picked);
+      },
     );
   }
 }

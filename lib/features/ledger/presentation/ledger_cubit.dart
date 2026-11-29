@@ -26,6 +26,9 @@ final class LedgerState extends Equatable {
   List<Wallet> get wallets => snapshot.wallets;
   List<Category> get categories => snapshot.categories;
   List<Budget> get budgets => snapshot.budgets;
+  List<RecurringRule> get recurring => snapshot.recurring;
+  List<Goal> get goals => snapshot.goals;
+  List<Debt> get debts => snapshot.debts;
 
   Category? categoryById(String? id) {
     if (id == null) return null;
@@ -130,6 +133,133 @@ final class LedgerState extends Equatable {
       if (budget.month == monthOf(month)) budget,
   ];
 
+  // Goals ------------------------------------------------------------------
+
+  Goal? goalById(String id) {
+    for (final goal in snapshot.goals) {
+      if (goal.id == id) return goal;
+    }
+    return null;
+  }
+
+  Money goalSaved(Goal goal) {
+    var total = 0;
+    for (final c in snapshot.goalContributions) {
+      if (c.goalId == goal.id && c.amount.currency == goal.target.currency) {
+        total += c.amount.minorUnits;
+      }
+    }
+    return Money(total, goal.target.currency);
+  }
+
+  /// 0–1 share of the target saved so far.
+  double goalProgress(Goal goal) {
+    if (goal.target.minorUnits <= 0) return 1;
+    return (goalSaved(goal).minorUnits / goal.target.minorUnits).clamp(0, 1);
+  }
+
+  /// How much to set aside each month to reach the goal on its target date,
+  /// or `null` when there is no date or it is already reached.
+  Money? goalMonthlyNeeded(Goal goal, DateTime now) {
+    final date = goal.targetDate;
+    if (date == null) return null;
+    final remaining = goal.target - goalSaved(goal);
+    if (!remaining.isPositive) return null;
+    final months = (date.year - now.year) * 12 + date.month - now.month;
+    final divisor = months < 1 ? 1 : months;
+    return Money((remaining.minorUnits / divisor).ceil(), remaining.currency);
+  }
+
+  // Debts ------------------------------------------------------------------
+
+  Debt? debtById(String id) {
+    for (final debt in snapshot.debts) {
+      if (debt.id == id) return debt;
+    }
+    return null;
+  }
+
+  Money debtPaid(Debt debt) {
+    var total = 0;
+    for (final p in snapshot.debtPayments) {
+      if (p.debtId == debt.id && p.amount.currency == debt.amount.currency) {
+        total += p.amount.minorUnits;
+      }
+    }
+    return Money(total, debt.amount.currency);
+  }
+
+  Money debtRemaining(Debt debt) {
+    final left = debt.amount - debtPaid(debt);
+    return left.isNegative ? Money.zero(left.currency) : left;
+  }
+
+  bool debtSettled(Debt debt) => debtRemaining(debt).isZero;
+
+  /// What others owe you and what you owe, in [currency].
+  ({Money owedToMe, Money iOwe}) debtTotals(Currency currency) {
+    var owed = 0;
+    var owe = 0;
+    for (final debt in snapshot.debts) {
+      if (debt.amount.currency != currency) continue;
+      final left = debtRemaining(debt).minorUnits;
+      if (debt.direction == DebtDirection.lent) {
+        owed += left;
+      } else {
+        owe += left;
+      }
+    }
+    return (owedToMe: Money(owed, currency), iOwe: Money(owe, currency));
+  }
+
+  // Recurring --------------------------------------------------------------
+
+  RecurringRule? recurringById(String id) {
+    for (final rule in snapshot.recurring) {
+      if (rule.id == id) return rule;
+    }
+    return null;
+  }
+
+  /// Rules that are still running (not past their end date).
+  List<RecurringRule> get activeRecurring => [
+    for (final rule in snapshot.recurring)
+      if (rule.endsOn == null || !rule.nextDue.isAfter(rule.endsOn!)) rule,
+  ];
+
+  /// Due today or earlier and not yet recorded.
+  List<RecurringRule> recurringDue(DateTime now) {
+    final endOfToday = DateTime(now.year, now.month, now.day + 1);
+    return [
+      for (final rule in activeRecurring)
+        if (rule.nextDue.isBefore(endOfToday)) rule,
+    ];
+  }
+
+  /// Due after today and within [days].
+  List<RecurringRule> recurringUpcoming(DateTime now, {int days = 30}) {
+    final startOfTomorrow = DateTime(now.year, now.month, now.day + 1);
+    final horizon = startOfTomorrow.add(Duration(days: days));
+    return [
+      for (final rule in activeRecurring)
+        if (!rule.nextDue.isBefore(startOfTomorrow) &&
+            rule.nextDue.isBefore(horizon))
+          rule,
+    ];
+  }
+
+  /// Monthly cost of recurring expenses (subscriptions, bills, rent).
+  Money recurringMonthlyCost(Currency currency) {
+    var total = 0;
+    for (final rule in activeRecurring) {
+      if (rule.type == TransactionType.expense &&
+          rule.amount.currency == currency) {
+        total += rule.monthlyMinorUnits;
+      }
+    }
+    return Money(total, currency);
+  }
+
   @override
   List<Object> get props => [snapshot, ready];
 }
@@ -182,6 +312,94 @@ class LedgerCubit extends Cubit<LedgerState> {
       _repository.deleteTransaction(id);
 
   Future<void> deleteBudget(String id) => _repository.deleteBudget(id);
+
+  // Recurring --------------------------------------------------------------
+
+  /// Records one occurrence of [rule] and moves it to its next due date.
+  ///
+  /// The transaction id is derived from the rule and the due date, so
+  /// recording the same occurrence twice (a double tap, or startup
+  /// processing racing a tap) can never create two transactions.
+  Future<void> markRecurringPaid(RecurringRule rule, {DateTime? paidAt}) async {
+    final due = rule.nextDue;
+    await _repository.saveTransaction(
+      LedgerTransaction(
+        id: recurringOccurrenceId(rule, due),
+        type: rule.type,
+        amount: rule.amount,
+        walletId: rule.walletId,
+        categoryId: rule.categoryId,
+        note: rule.name,
+        occurredAt: paidAt ?? due,
+      ),
+    );
+    await _repository.saveRecurring(
+      rule.copyWith(nextDue: rule.nextAfter(due)),
+    );
+  }
+
+  /// Moves [rule] to its next due date without recording anything.
+  Future<void> skipRecurring(RecurringRule rule) => _repository.saveRecurring(
+    rule.copyWith(nextDue: rule.nextAfter(rule.nextDue)),
+  );
+
+  /// Records every missed occurrence of auto-recorded rules up to [now].
+  /// Returns how many transactions were added.
+  Future<int> postDueRecurring(DateTime now) async {
+    var posted = 0;
+    for (final original in _repository.current.recurring) {
+      if (!original.autoPost) continue;
+      var rule = original;
+      // Cap catch-up so a rule left for years cannot flood the ledger.
+      for (var i = 0; i < 36 && !rule.nextDue.isAfter(now); i++) {
+        if (rule.endsOn != null && rule.nextDue.isAfter(rule.endsOn!)) break;
+        await markRecurringPaid(rule);
+        posted++;
+        rule = rule.copyWith(nextDue: rule.nextAfter(rule.nextDue));
+      }
+    }
+    return posted;
+  }
+
+  static String recurringOccurrenceId(RecurringRule rule, DateTime due) =>
+      '${rule.id}@${due.year}-${due.month}-${due.day}';
+
+  Future<void> saveRecurring(RecurringRule rule) =>
+      _repository.saveRecurring(rule);
+
+  Future<void> deleteRecurring(String id) => _repository.deleteRecurring(id);
+
+  // Goals ------------------------------------------------------------------
+
+  Future<void> saveGoal(Goal goal) => _repository.saveGoal(goal);
+
+  Future<void> addToGoal(String goalId, Money amount, {DateTime? at}) =>
+      _repository.saveGoalContribution(
+        GoalContribution(
+          id: _uuid.v4(),
+          goalId: goalId,
+          amount: amount,
+          date: at ?? DateTime.now(),
+        ),
+      );
+
+  Future<void> deleteGoal(String id) => _repository.deleteGoal(id);
+
+  // Debts ------------------------------------------------------------------
+
+  Future<void> saveDebt(Debt debt) => _repository.saveDebt(debt);
+
+  Future<void> recordDebtPayment(String debtId, Money amount, {DateTime? at}) =>
+      _repository.saveDebtPayment(
+        DebtPayment(
+          id: _uuid.v4(),
+          debtId: debtId,
+          amount: amount,
+          date: at ?? DateTime.now(),
+        ),
+      );
+
+  Future<void> deleteDebt(String id) => _repository.deleteDebt(id);
 
   @override
   Future<void> close() async {

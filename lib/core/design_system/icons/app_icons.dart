@@ -14,6 +14,8 @@ abstract final class AppIcons {
   static const IconData transactionsSelected = LucideIcons600.arrowLeftRight;
   static const IconData budgets = LucideIcons.chartPie;
   static const IconData budgetsSelected = LucideIcons600.chartPie;
+  static const IconData plan = LucideIcons.target;
+  static const IconData planSelected = LucideIcons600.target;
   static const IconData profile = LucideIcons.circleUser;
   static const IconData profileSelected = LucideIcons600.circleUser;
   static const IconData settings = LucideIcons.settings;
@@ -68,6 +70,16 @@ abstract final class AppIcons {
   static const IconData celebrate = LucideIcons.partyPopper;
   static const IconData gallery = LucideIcons.sparkles;
   static const IconData appearance = LucideIcons.sunMoon;
+
+  // Planning
+  static const IconData goal = LucideIcons.piggyBank;
+  static const IconData debt = LucideIcons.handCoins;
+  static const IconData recurring = LucideIcons.calendarClock;
+  static const IconData calendar = LucideIcons.calendarDays;
+  static const IconData skip = LucideIcons.skipForward;
+  static const IconData paid = LucideIcons.circleCheck;
+  static const IconData report = LucideIcons.chartBar;
+  static const IconData trend = LucideIcons.chartLine;
 
   // Controls
   static const IconData chevronRight = LucideIcons.chevronRight;

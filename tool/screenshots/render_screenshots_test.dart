@@ -14,6 +14,7 @@ import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
+import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -194,9 +195,16 @@ void main() {
     await _capture(tester, key, '06_transaction_details');
   });
 
-  _screenshot('budget', (tester) async {
-    final key = await _pumpApp(tester, size: phone, location: AppRoutes.budget);
-    await _capture(tester, key, '07_budget');
+  _screenshot('planning', (tester) async {
+    const tall = Size(390, 1300);
+    for (final section in PlanningSection.values) {
+      final key = await _pumpApp(
+        tester,
+        size: tall,
+        location: AppRoutes.planSection(section),
+      );
+      await _capture(tester, key, '07_plan_${section.name}');
+    }
   });
 
   _screenshot('profile', (tester) async {

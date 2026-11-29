@@ -30,6 +30,21 @@ void main() {
       expect(find.bySemanticsLabel(amount.format()), findsNothing);
     });
 
+    testWidgets('huge amounts shrink to fit instead of overflowing', (
+      tester,
+    ) async {
+      for (final reduceMotion in [false, true]) {
+        await tester.pumpComponent(
+          const SizedBox(
+            width: 120,
+            child: AmountText(Money(999999999999999, Currency.usd)),
+          ),
+          reduceMotion: reduceMotion,
+        );
+        expect(tester.takeException(), isNull);
+      }
+    });
+
     testWidgets('adds a plus sign to positive amounts when asked', (
       tester,
     ) async {

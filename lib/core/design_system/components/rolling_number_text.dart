@@ -41,8 +41,14 @@ class _RollingNumberTextState extends State<RollingNumberText> {
   @override
   Widget build(BuildContext context) {
     final text = widget.text;
+    // Amounts stay on one line and shrink to fit instead of overflowing,
+    // however large the number and however narrow the space.
     if (Motion.isReduced(context)) {
-      return Text(text, style: widget.style);
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(text, style: widget.style, maxLines: 1),
+      );
     }
 
     final characters = text.characters.toList();
@@ -51,21 +57,25 @@ class _RollingNumberTextState extends State<RollingNumberText> {
       container: true,
       label: text,
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          for (var i = 0; i < length; i++)
-            _RollingCharacter(
-              // Key by position from the right, so units stay aligned with
-              // units as the number grows a digit.
-              key: ValueKey<int>(length - i),
-              character: characters[i],
-              style: widget.style,
-              rollUp: _rollUp,
-            ),
-        ],
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            for (var i = 0; i < length; i++)
+              _RollingCharacter(
+                // Key by position from the right, so units stay aligned with
+                // units as the number grows a digit.
+                key: ValueKey<int>(length - i),
+                character: characters[i],
+                style: widget.style,
+                rollUp: _rollUp,
+              ),
+          ],
+        ),
       ),
     );
   }

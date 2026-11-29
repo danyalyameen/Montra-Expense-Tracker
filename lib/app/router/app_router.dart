@@ -1,8 +1,8 @@
-import 'package:expense_tracker/features/budget/presentation/budget_page.dart';
-import 'package:expense_tracker/features/budget/presentation/create_budget_page.dart';
 import 'package:expense_tracker/features/dev/presentation/component_gallery_page.dart';
 import 'package:expense_tracker/features/home/presentation/home_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
+import 'package:expense_tracker/features/planning/presentation/create_budget_page.dart';
+import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:expense_tracker/features/profile/presentation/profile_page.dart';
 import 'package:expense_tracker/features/profile/presentation/wallets_page.dart';
 import 'package:expense_tracker/features/settings/presentation/currency_picker_page.dart';
@@ -17,12 +17,14 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppRoutes {
   static const String home = '/home';
   static const String transactions = '/transactions';
-  static const String budget = '/budget';
+  static const String plan = '/plan';
   static const String profile = '/profile';
   static const String wallets = '/profile/wallets';
   static const String currency = '/profile/currency';
   static const String componentGallery = '/profile/gallery';
 
+  static String planSection(PlanningSection section) =>
+      '/plan?section=${section.name}';
   static String addTransaction(TransactionType type) => '/add/${type.name}';
   static String transactionDetails(String id) => '/transaction/$id';
   static String createBudget(DateTime month) =>
@@ -58,8 +60,13 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.budget,
-                builder: (context, state) => const BudgetPage(),
+                path: AppRoutes.plan,
+                builder: (context, state) => PlanningPage(
+                  initialSection: PlanningSection.values.firstWhere(
+                    (s) => s.name == state.uri.queryParameters['section'],
+                    orElse: () => PlanningSection.budgets,
+                  ),
+                ),
               ),
             ],
           ),

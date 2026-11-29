@@ -18,7 +18,7 @@ void main() {
       await tester.pumpApp();
       expect(find.byType(GlassTabBar), findsOneWidget);
       expect(find.bySemanticsLabel('Add transaction'), findsOneWidget);
-      for (final tab in ['Home', 'Transactions', 'Budget', 'Profile']) {
+      for (final tab in ['Home', 'Transactions', 'Plan', 'Profile']) {
         expect(find.bySemanticsLabel(tab), findsWidgets, reason: tab);
       }
     });
@@ -39,7 +39,7 @@ void main() {
       await tester.pumpApp();
       expect(find.text('Dashboard'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Budget'));
+      await tester.tap(find.bySemanticsLabel('Plan'));
       await tester.pumpAndSettle();
       expect(find.text("You don't have a budget"), findsOneWidget);
 
@@ -49,8 +49,8 @@ void main() {
     });
 
     testWidgets('page content starts at the leading gutter', (tester) async {
-      await tester.pumpApp(initialLocation: AppRoutes.budget);
-      expect(tester.getTopLeft(find.text('Budget').first).dx, 16);
+      await tester.pumpApp(initialLocation: AppRoutes.plan);
+      expect(tester.getTopLeft(find.text('Planning')).dx, 16);
     });
   });
 
@@ -218,7 +218,7 @@ void main() {
     testWidgets('creates a budget and shows what is left', (tester) async {
       final ledger = await tester.pumpApp(
         ledger: sampleLedger(),
-        initialLocation: AppRoutes.budget,
+        initialLocation: AppRoutes.plan,
       );
       await tester.tap(find.bySemanticsLabel('Create a budget'));
       await tester.pumpAndSettle();

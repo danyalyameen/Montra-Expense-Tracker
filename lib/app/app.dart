@@ -55,7 +55,14 @@ class _AppState extends State<App> {
         providers: [
           BlocProvider(create: (_) => ThemeModeCubit(widget.settings)),
           BlocProvider(create: (_) => PrivacyModeCubit(widget.settings)),
-          BlocProvider(create: (_) => LedgerCubit(widget.ledgerRepository)),
+          BlocProvider(
+            create: (_) {
+              final cubit = LedgerCubit(widget.ledgerRepository);
+              // Record any auto-recorded bills that fell due while closed.
+              unawaited(cubit.postDueRecurring(DateTime.now()));
+              return cubit;
+            },
+          ),
           BlocProvider(
             create: (_) {
               final cubit = CurrencyCubit(

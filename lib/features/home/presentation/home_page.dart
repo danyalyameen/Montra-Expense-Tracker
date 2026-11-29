@@ -14,6 +14,8 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/transaction_widgets.dart';
+import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
+import 'package:expense_tracker/features/planning/presentation/planning_ui.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -51,6 +53,7 @@ class HomePage extends StatelessWidget {
         _BalanceBlock(ready: ledger.ready, balance: ledger.balance(currency)),
         const SizedBox(height: AppSpacing.xxl),
         _IncomeExpenseCards(totals: ledger.totalsForMonth(today, currency)),
+        _UpcomingPayments(ledger: ledger, now: today),
         const SizedBox(height: AppSpacing.xxxl),
         SectionHeader(
           title: 'Recent transactions',
@@ -271,6 +274,89 @@ class _TotalCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Bills and income due in the next week, so nothing comes as a surprise.
+/// Hidden when nothing is coming up.
+class _UpcomingPayments extends StatelessWidget {
+  const _UpcomingPayments({required this.ledger, required this.now});
+
+  final LedgerState ledger;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final soon = [
+      ...ledger.recurringDue(now),
+      ...ledger.recurringUpcoming(now, days: 7),
+    ];
+    if (soon.isEmpty) return const SizedBox.shrink();
+    final colors = context.colors;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xxxl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(
+            title: 'Upcoming payments',
+            actionLabel: 'See all',
+            onAction: () =>
+                context.go(AppRoutes.planSection(PlanningSection.recurring)),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          GlassList(
+            children: [
+              for (final rule in soon.take(3))
+                Padding(
+                  key: ValueKey(rule.id),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
+                  ),
+                  child: Row(
+                    children: [
+                      if (ledger.categoryById(rule.categoryId) case final c?)
+                        CategoryTile.forCategory(c)
+                      else
+                        CategoryTile(
+                          icon: rule.type.icon,
+                          color: rule.type.color(colors),
+                        ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              rule.name,
+                              style: context.textStyles.callout.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              dueLabel(rule.nextDue, now),
+                              style: context.textStyles.footnote,
+                            ),
+                          ],
+                        ),
+                      ),
+                      AmountText(
+                        rule.type == TransactionType.expense
+                            ? -rule.amount
+                            : rule.amount,
+                        colorBySign: true,
+                        showPlusSign: true,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
