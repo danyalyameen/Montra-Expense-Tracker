@@ -5,6 +5,7 @@ import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
 import 'package:expense_tracker/core/design_system/components/page_scaffold.dart';
+import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
@@ -16,6 +17,7 @@ import 'package:expense_tracker/core/security/app_lock_cubit.dart';
 import 'package:expense_tracker/features/backup/presentation/backup_actions.dart';
 import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
@@ -355,64 +357,74 @@ class _ProCard extends StatelessWidget {
   Widget build(BuildContext context) {
     const white = Color(0xFFFFFFFF);
     final styles = context.textStyles;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.xxl),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF14B8A6), Color(0xFF0B6E61)],
-        ),
-        border: Border.all(color: const Color(0x40FFFFFF)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x400B6E61),
-            blurRadius: 24,
-            spreadRadius: -6,
-            offset: Offset(0, 12),
+    final isPro = context.select<ProCubit, bool>((c) => c.state.isPro);
+    return PressableScale(
+      onPressed: () => context.push(AppRoutes.pro),
+      semanticLabel: isPro ? 'Pro, active' : 'Get Pro',
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadii.xxl),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF14B8A6), Color(0xFF0B6E61)],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(AppIcons.pro, color: white, size: 22),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text('Pro', style: styles.title3.copyWith(color: white)),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0x33FFFFFF),
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                ),
-                child: Text(
-                  'Coming soon',
-                  style: styles.caption.copyWith(color: white),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Back up and sync your money securely across devices.',
-            style: styles.callout.copyWith(color: white),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            r'$4.99 a month or $49.99 a year',
-            style: styles.footnote.copyWith(
-              color: white.withValues(alpha: 0.8),
+          border: Border.all(color: const Color(0x40FFFFFF)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x400B6E61),
+              blurRadius: 24,
+              spreadRadius: -6,
+              offset: Offset(0, 12),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(AppIcons.pro, color: white, size: 22),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Pro',
+                    style: styles.title3.copyWith(color: white),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x33FFFFFF),
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  child: Text(
+                    isPro ? 'Active' : 'Get Pro',
+                    style: styles.caption.copyWith(color: white),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Back up and sync your money securely across devices.',
+              style: styles.callout.copyWith(color: white),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              isPro
+                  ? 'Thank you for supporting the app.'
+                  : r'$4.99 a month or $49.99 a year',
+              style: styles.footnote.copyWith(
+                color: white.withValues(alpha: 0.8),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -19,6 +19,8 @@ import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/recurring_autopost.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
+import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
+import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
@@ -42,6 +44,7 @@ class App extends StatefulWidget {
     this.deviceAuth = const LocalDeviceAuth(),
     this.receipts = const DeviceReceiptStore(),
     this.analytics = const NoAnalytics(),
+    this.subscriptions = const UnavailableSubscriptions(),
     super.key,
   });
 
@@ -55,6 +58,7 @@ class App extends StatefulWidget {
   final DeviceAuth deviceAuth;
   final ReceiptStore receipts;
   final Analytics analytics;
+  final Subscriptions subscriptions;
 
   @override
   State<App> createState() => _AppState();
@@ -133,6 +137,12 @@ class _AppState extends State<App> {
           BlocProvider(create: (_) => ThemeModeCubit(widget.settings)),
           BlocProvider(create: (_) => PrivacyModeCubit(widget.settings)),
           BlocProvider(create: (_) => LedgerCubit(widget.ledgerRepository)),
+          BlocProvider(
+            create: (_) => ProCubit(
+              subscriptions: widget.subscriptions,
+              analytics: widget.analytics,
+            ),
+          ),
           BlocProvider(
             create: (_) => AnalyticsConsentCubit(
               analytics: widget.analytics,

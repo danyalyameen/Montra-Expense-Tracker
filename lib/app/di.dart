@@ -12,6 +12,8 @@ import 'package:expense_tracker/features/ledger/data/drift/drift_ledger_reposito
 import 'package:expense_tracker/features/ledger/data/drift/drift_settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/drift/ledger_database.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
+import 'package:expense_tracker/features/pro/data/revenuecat_subscriptions.dart';
+import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:get_it/get_it.dart';
 
@@ -51,8 +53,20 @@ Future<void> configureDependencies(AppConfig config) async {
     }),
   );
 
+  // Pro is sold through the store via RevenueCat, when its key is set.
+  Subscriptions subscriptions = const UnavailableSubscriptions();
+  if (config.revenueCatGoogleApiKey.isNotEmpty) {
+    subscriptions = RevenueCatSubscriptions(config.revenueCatGoogleApiKey);
+    unawaited(
+      subscriptions.init().catchError((Object error, StackTrace stackTrace) {
+        reporter.recordError(error, stackTrace, reason: 'RevenueCat init');
+      }),
+    );
+  }
+
   getIt
     ..registerSingleton<AppConfig>(config)
+    ..registerSingleton<Subscriptions>(subscriptions)
     ..registerSingleton<ErrorReporter>(reporter)
     ..registerSingleton<Analytics>(analytics)
     ..registerSingleton<RegionDetector>(const PlatformRegionDetector())

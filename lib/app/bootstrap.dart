@@ -10,6 +10,7 @@ import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
+import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -56,6 +57,7 @@ Future<void> bootstrap() async {
       settings: getIt<SettingsStore>(),
       reminderScheduler: getIt<ReminderScheduler>(),
       analytics: getIt<Analytics>(),
+      subscriptions: getIt<Subscriptions>(),
     ),
   );
 }

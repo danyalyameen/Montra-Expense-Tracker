@@ -15,6 +15,7 @@ import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
+import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
@@ -89,6 +90,7 @@ extension PumpApp on WidgetTester {
     DeviceAuth deviceAuth = const FakeDeviceAuth(),
     ReceiptStore? receipts,
     Analytics analytics = const NoAnalytics(),
+    Subscriptions? subscriptions,
 
     /// Pages with endless animations (skeleton shimmer) never settle; pass
     /// `false` and pump frames manually instead.
@@ -111,6 +113,7 @@ extension PumpApp on WidgetTester {
         deviceAuth: deviceAuth,
         receipts: receipts ?? FakeReceiptStore(),
         analytics: analytics,
+        subscriptions: subscriptions ?? FakeSubscriptions(),
       ),
     );
     if (settle) {
@@ -252,4 +255,72 @@ class RecordingAnalytics implements Analytics {
   @override
   Future<void> setEnabled({required bool enabled}) async =>
       this.enabled = enabled;
+}
+
+/// A store that sells $4.99 / $49.99 and does what [nextOutcome] says.
+class FakeSubscriptions implements Subscriptions {
+  FakeSubscriptions({
+    this.pro = false,
+    this.nextOutcome = const PurchaseSucceeded(),
+    this.restorable = false,
+    this.offersList = const [
+      ProOffer(
+        plan: ProPlan.monthly,
+        price: r'$4.99',
+        priceAmount: 4.99,
+        currencyCode: 'USD',
+      ),
+      ProOffer(
+        plan: ProPlan.yearly,
+        price: r'$49.99',
+        priceAmount: 49.99,
+        currencyCode: 'USD',
+      ),
+    ],
+  });
+
+  bool pro;
+  PurchaseOutcome nextOutcome;
+  bool restorable;
+  final List<ProOffer> offersList;
+  int purchases = 0;
+  Completer<void>? holdPurchase;
+  final List<String> loggedIn = [];
+  // ignore: close_sinks, lives as long as the test.
+  final StreamController<bool> changes = StreamController.broadcast();
+
+  @override
+  bool get isPro => pro;
+
+  @override
+  Stream<bool> get proChanges => changes.stream;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<List<ProOffer>> offers() async => offersList;
+
+  @override
+  Future<PurchaseOutcome> buy(ProPlan plan) async {
+    purchases++;
+    await holdPurchase?.future;
+    if (nextOutcome is PurchaseSucceeded) pro = true;
+    return nextOutcome;
+  }
+
+  @override
+  Future<bool> restore() async {
+    if (restorable) pro = true;
+    return pro;
+  }
+
+  @override
+  Future<void> logIn(String userId) async => loggedIn.add(userId);
+
+  @override
+  Future<void> logOut() async {}
+
+  @override
+  Future<Uri?> manageUrl() async => null;
 }

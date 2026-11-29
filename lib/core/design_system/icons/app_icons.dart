@@ -174,6 +174,12 @@ abstract final class AppIcons {
   static const IconData restore = LucideIcons.archiveRestore;
   static const IconData palette = LucideIcons.palette;
   static const IconData tag = LucideIcons.tag;
+  static const IconData unselected = LucideIcons.circle;
+  static const IconData cloud = LucideIcons.cloud;
+  static const IconData cloudOff = LucideIcons.cloudOff;
+  static const IconData sync = LucideIcons.refreshCw;
+  static const IconData mail = LucideIcons.mail;
+  static const IconData signOut = LucideIcons.logOut;
   static const IconData add = LucideIcons.plus;
   static const IconData subtract = LucideIcons.minus;
 }

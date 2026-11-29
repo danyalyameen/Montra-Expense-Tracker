@@ -4,6 +4,7 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/planning/presentation/create_budget_page.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
+import 'package:expense_tracker/features/pro/presentation/paywall_page.dart';
 import 'package:expense_tracker/features/profile/presentation/categories_page.dart';
 import 'package:expense_tracker/features/profile/presentation/profile_page.dart';
 import 'package:expense_tracker/features/profile/presentation/wallets_page.dart';
@@ -23,6 +24,7 @@ abstract final class AppRoutes {
   static const String home = '/home';
   static const String transactions = '/transactions';
   static const String search = '/search';
+  static const String pro = '/pro';
   static const String plan = '/plan';
   static const String profile = '/profile';
   static const String wallets = '/profile/wallets';
@@ -138,6 +140,15 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.pro,
+        pageBuilder: (context, state) => MaterialPage(
+          fullscreenDialog: true,
+          child: PaywallPage(
+            source: state.uri.queryParameters['from'] ?? 'profile',
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.search,

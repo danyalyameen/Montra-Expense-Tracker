@@ -5,4 +5,9 @@
 /// `CFBundleDisplayName` in `ios/Runner/Info.plist`.
 abstract final class Brand {
   static const String appName = 'Expense Tracker';
+
+  // TODO(brand): point these at the published pages before release.
+  static final Uri privacyUrl = Uri.parse('https://example.com/privacy');
+  static final Uri termsUrl = Uri.parse('https://example.com/terms');
+  static const String supportEmail = 'support@example.com';
 }

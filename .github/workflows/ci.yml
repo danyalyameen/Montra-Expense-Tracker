@@ -35,6 +35,23 @@ jobs:
 
       - run: flutter test --coverage
 
+  backend:
+    name: Backend (SQL and Edge Functions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Edge Function logic
+        run: node --experimental-strip-types --test 'supabase/tests/*.test.ts'
+
+      - name: Migrations and row level security on PostgreSQL
+        run: bash supabase/tests/sql/run.sh
+
   build-android:
     name: Build Android (debug APK)
     needs: analyze-and-test
