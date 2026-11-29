@@ -44,7 +44,7 @@ void main() {
     await idle(tester, ms: 3000);
     if (Platform.isAndroid) await binding.convertFlutterSurfaceToImage();
     // First launch asks about anonymous analytics before anything else.
-    expect(find.text('Help us make Tilly better'), findsOneWidget);
+    expect(find.text('We value your privacy'), findsOneWidget);
     await shot(tester, '00-analytics-question');
     await tap(tester, find.text('Deny'));
     await shot(tester, '01-home-first-launch');

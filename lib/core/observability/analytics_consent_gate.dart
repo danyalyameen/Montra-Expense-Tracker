@@ -11,9 +11,10 @@ import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/observability/analytics_consent_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// On first launch, asks whether to share anonymous usage. The question
-/// stays on screen until the user picks Accept or Deny: tapping outside
+/// On first launch, asks for consent to analytics, like a cookie banner.
+/// It stays on screen until the user picks Accept or Deny: tapping outside
 /// does nothing.
 class AnalyticsConsentGate extends StatelessWidget {
   const AnalyticsConsentGate({required this.child, super.key});
@@ -63,66 +64,61 @@ class _ConsentPromptState extends State<_ConsentPrompt> {
       blur: true,
       shadow: true,
       borderRadius: const BorderRadius.all(Radius.circular(AppRadii.xxl)),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.xxl,
-        AppSpacing.xl,
-        AppSpacing.xl,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.accent.withValues(alpha: 0.14),
-              ),
-              child: Icon(AppIcons.trend, size: 30, color: colors.accent),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Semantics(
-            header: true,
-            child: Text(
-              'Help us make ${Brand.appName} better',
-              textAlign: TextAlign.center,
-              style: styles.title2,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'We use anonymous analytics to improve the app experience, '
-            'like which screens and features are used.',
-            textAlign: TextAlign.center,
-            style: styles.subheadline,
-          ),
-          const SizedBox(height: AppSpacing.md),
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(AppIcons.lock, size: 14, color: colors.labelSecondary),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  'Never your amounts, notes, names or email.',
-                  textAlign: TextAlign.center,
-                  style: styles.footnote.copyWith(color: colors.labelSecondary),
+              Icon(AppIcons.privacy, size: 22, color: colors.accent),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('We value your privacy', style: styles.title3),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'We use analytics to improve your experience with '
+            '${Brand.appName}. Select Accept to allow us to collect app usage '
+            'data, or Deny to continue without it.',
+            style: styles.subheadline.copyWith(color: colors.label),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Semantics(
+            link: true,
+            button: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => unawaited(
+                launchUrl(
+                  Brand.privacyUrl,
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Text(
+                  'Privacy Policy',
+                  style: styles.subheadline.copyWith(
+                    color: colors.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
           // Same size and style: neither answer is pushed.
           Row(
             children: [
               Expanded(
                 child: AppButton(
                   label: 'Deny',
-                  variant: AppButtonVariant.tonal,
                   expanded: true,
                   onPressed: _answering ? null : () => _answer(accepted: false),
                 ),
@@ -131,7 +127,6 @@ class _ConsentPromptState extends State<_ConsentPrompt> {
               Expanded(
                 child: AppButton(
                   label: 'Accept',
-                  variant: AppButtonVariant.tonal,
                   expanded: true,
                   onPressed: _answering ? null : () => _answer(accepted: true),
                 ),
@@ -164,7 +159,7 @@ class _ConsentPromptState extends State<_ConsentPrompt> {
                       scopesRoute: true,
                       namesRoute: true,
                       explicitChildNodes: true,
-                      label: 'Share anonymous usage',
+                      label: 'Privacy consent',
                       child: still
                           ? card
                           : TweenAnimationBuilder<double>(

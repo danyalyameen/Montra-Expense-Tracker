@@ -52,17 +52,17 @@ void main() {
         settings: settings,
         askAnalytics: true,
       );
-      expect(find.text('Help us make Tilly better'), findsOneWidget);
+      expect(find.text('We value your privacy'), findsOneWidget);
 
       // Tapping outside does not close it.
       await tester.tapAt(const Offset(200, 120));
       await tester.pumpAndSettle();
-      expect(find.text('Help us make Tilly better'), findsOneWidget);
+      expect(find.text('We value your privacy'), findsOneWidget);
       expect(settings.read(SettingsKeys.analytics), isNull);
 
       await tester.tap(find.text('Accept'));
       await tester.pumpAndSettle();
-      expect(find.text('Help us make Tilly better'), findsNothing);
+      expect(find.text('We value your privacy'), findsNothing);
       expect(analytics.enabled, isTrue);
       expect(settings.read(SettingsKeys.analytics), 'true');
       expect(analytics.names, contains(AnalyticsEvent.appOpened));
@@ -84,7 +84,7 @@ void main() {
       expect(settings.read(SettingsKeys.analytics), 'false');
 
       await tester.pumpApp(analytics: analytics, settings: settings);
-      expect(find.text('Help us make Tilly better'), findsNothing);
+      expect(find.text('We value your privacy'), findsNothing);
     });
 
     testWidgets('Profile has no analytics switch', (tester) async {

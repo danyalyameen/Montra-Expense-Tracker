@@ -169,6 +169,7 @@ abstract final class AppIcons {
   static const IconData camera = LucideIcons.camera;
   static const IconData gallery2 = LucideIcons.image;
   static const IconData lock = LucideIcons.lockKeyhole;
+  static const IconData privacy = LucideIcons.shieldCheck;
   static const IconData biometric = LucideIcons.fingerprint;
   static const IconData backup = LucideIcons.databaseBackup;
   static const IconData restore = LucideIcons.archiveRestore;
