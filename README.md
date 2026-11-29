@@ -10,19 +10,23 @@ $49.99/year) adds secure cloud sync.
 
 ## Features
 
-- Home dashboard: balance, monthly income and expense, upcoming payments,
-  recent transactions, privacy mode that masks every amount
-- Add, edit and delete income, expenses and transfers (with date), in the
-  original app's layout, behind a liquid add menu
+- Home dashboard: balance, monthly income and expense, safe to spend
+  today, upcoming payments, recent transactions, privacy mode
+- Add, edit, delete and "add again" income, expenses and transfers, with
+  date, receipt photo and one-tap recent categories, behind a liquid add
+  menu; app icon shortcuts for Add expense / income / transfer
 - Transactions by month with filter, sort and search across all months
-- Planning: monthly budgets, savings goals, recurring payments (auto-record
-  or mark paid), money lent and borrowed
+- Planning: monthly budgets, savings goals, debts (lent and borrowed) and
+  recurring payments; subscriptions are recorded on the exact day they
+  renew, with free-trial warnings, price-rise tracking, cancel and resume
 - Financial report: net cash flow and savings rate, six-month cash flow,
-  spending by category, spending pace against last month, end-of-month
-  forecast
-- Bill reminders: the evening before and the morning a bill is due
-- Wallets, 153 currencies picked from the SIM/region, light and dark
-- Export to CSV
+  spending by category, spending pace, end-of-month forecast
+- Reminders: bills the evening before and the morning they are due,
+  renewals, free trials 3 days and 1 day before they charge
+- Your own categories; wallets; 153 currencies picked from the SIM/region
+- Privacy: everything stays on the phone (free plan), optional app lock
+  with fingerprint, face or phone PIN, no bank login
+- Back up and restore everything in one file; export to CSV
 
 ## Stack
 
@@ -77,7 +81,10 @@ flutter test
 ```
 
 CI (`.github/workflows/ci.yml`) runs formatting, analysis and tests, then
-builds a debug APK on every push.
+builds a debug APK on every push. The Emulator workflow
+(`.github/workflows/emulator.yml`) runs `integration_test/` on Android
+emulators with screenshots. AI testers on many phones:
+`docs/testing/agent-testers.md`.
 
 Render screens to PNG for design review (no device needed):
 
@@ -106,7 +113,7 @@ debug signing, which Play rejects.
 - [x] Phase 1: glass design system and responsive components
 - [x] Phase 2: local database (Drift) and repositories
 - [x] Phase 3: all screens on Bloc/Cubit, planning, reports, reminders,
-      search, edit, CSV export
+      subscriptions, search, edit, receipts, categories, backup, app lock
 - [ ] Phase 4: Pro cloud sync (Supabase, R2)
 - [ ] Phase 5: payments (RevenueCat), paywall, entitlement webhooks
-- [ ] Phase 6: launch hardening (app lock, Sentry, PostHog, account deletion)
+- [ ] Phase 6: launch hardening (Sentry, PostHog, account deletion)
