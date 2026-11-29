@@ -1,46 +1,12 @@
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
-import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
-import 'package:expense_tracker/features/sync/data/tracked_ledger_repository.dart';
-import 'package:expense_tracker/features/sync/domain/change_log.dart';
 import 'package:expense_tracker/features/sync/domain/record_codec.dart';
-import 'package:expense_tracker/features/sync/domain/sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/pump_app.dart';
 import 'fake_cloud.dart';
-
-/// One phone: its database, outbox, settings and sync engine.
-class Device {
-  Device(this.cloud, this.clock, {LedgerSnapshot? seed}) {
-    repo = TrackedLedgerRepository(
-      InMemoryLedgerRepository(seed: seed),
-      log,
-      clock: clock,
-    );
-    engine = SyncEngine(
-      repository: repo,
-      log: log,
-      cloud: cloud,
-      settings: settings,
-      clock: clock,
-    );
-  }
-
-  final FakeCloud cloud;
-  final DateTime Function() clock;
-  final InMemoryChangeLog log = InMemoryChangeLog();
-  final InMemorySettingsStore settings = InMemorySettingsStore();
-  late final TrackedLedgerRepository repo;
-  late final SyncEngine engine;
-
-  LedgerSnapshot get data => repo.current;
-
-  LedgerTransaction tx(String id) =>
-      data.transactions.singleWhere((t) => t.id == id);
-}
 
 void main() {
   late DateTime now;

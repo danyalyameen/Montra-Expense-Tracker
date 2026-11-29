@@ -16,13 +16,19 @@ import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
+import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
+import 'package:expense_tracker/features/sync/domain/cloud_auth.dart';
+import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../test/features/sync/fake_cloud.dart'; // ignore: always_use_package_imports
+import '../../test/helpers/pump_app.dart'
+    show FakeSubscriptions; // ignore: always_use_package_imports
 import 'demo_ledger.dart'; // ignore: always_use_package_imports
 
 const String _outputDir = String.fromEnvironment(
@@ -111,6 +117,8 @@ Future<GlobalKey> _pumpApp(
   bool settle = true,
   bool demoData = true,
   Map<String, String>? settings,
+  Subscriptions subscriptions = const UnavailableSubscriptions(),
+  CloudServices cloud = const CloudServices.none(),
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -129,6 +137,8 @@ Future<GlobalKey> _pumpApp(
           seed: demoData ? demoLedger(DateTime.now()) : null,
         ),
         initialLocation: location,
+        subscriptions: subscriptions,
+        cloud: cloud,
       ),
     ),
   );
@@ -319,6 +329,55 @@ void main() {
       location: AppRoutes.wallets,
     );
     await _capture(tester, wallets, '09_wallets');
+  });
+
+  _screenshot('cloud sync', (tester) async {
+    final cloud = FakeCloud();
+    final device = Device(
+      cloud,
+      DateTime.now,
+      seed: demoLedger(DateTime.now()),
+    );
+    CloudServices services(CloudUser? user) => CloudServices(
+      auth: FakeCloudAuth(user: user),
+      engine: device.engine,
+      store: cloud,
+    );
+    Future<void> toSection(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text('Export data'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    var key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.profile,
+      subscriptions: FakeSubscriptions(pro: true),
+      cloud: services(const CloudUser(id: 'demo', email: 'ayesha@example.com')),
+    );
+    await toSection(tester);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 160));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '22_cloud_sync');
+
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.profile,
+      subscriptions: FakeSubscriptions(pro: true),
+      cloud: services(null),
+    );
+    await toSection(tester);
+    await tester.tap(find.text('Turn on cloud sync'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'ayesha@example.com');
+    await tester.tap(find.text('Send code'));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '23_sign_in_code');
   });
 
   _screenshot('dark and empty', (tester) async {

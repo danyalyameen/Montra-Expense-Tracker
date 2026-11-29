@@ -12,6 +12,7 @@ final class SyncReport extends Equatable {
     required this.pushed,
     required this.pulled,
     required this.applied,
+    this.receiptsToFetch = const {},
   });
 
   final int pushed;
@@ -20,8 +21,11 @@ final class SyncReport extends Equatable {
   /// Pulled records that changed something on this device.
   final int applied;
 
+  /// Transactions with a receipt photo in the cloud but not on this device.
+  final Set<String> receiptsToFetch;
+
   @override
-  List<Object> get props => [pushed, pulled, applied];
+  List<Object> get props => [pushed, pulled, applied, receiptsToFetch];
 }
 
 /// Two-way sync between this device and the cloud.
@@ -66,7 +70,9 @@ class SyncEngine {
     }
 
     final pushed = await _push();
+    final receipts = <String>{};
     final (pulled, applied, newest) = await _pull(
+      receipts,
       cursorText == null
           ? DateTime.utc(1970)
           : DateTime.parse(cursorText).subtract(overlap),
@@ -78,7 +84,12 @@ class SyncEngine {
               ?.toIso8601String() ??
           cursorText,
     );
-    return SyncReport(pushed: pushed, pulled: pulled, applied: applied);
+    return SyncReport(
+      pushed: pushed,
+      pulled: pulled,
+      applied: applied,
+      receiptsToFetch: receipts,
+    );
   }
 
   Future<int> _push() async {
@@ -110,7 +121,10 @@ class SyncEngine {
     );
   }
 
-  Future<(int, int, DateTime?)> _pull(DateTime since) async {
+  Future<(int, int, DateTime?)> _pull(
+    Set<String> receipts,
+    DateTime since,
+  ) async {
     var pulled = 0;
     var applied = 0;
     var afterSeq = 0;
@@ -122,6 +136,14 @@ class SyncEngine {
         ..sort((a, b) => a.kind.index.compareTo(b.kind.index));
       for (final row in ordered) {
         if (await _apply(row)) applied++;
+        if (row.kind == RecordKind.transaction &&
+            !row.deleted &&
+            row.data?['hasReceipt'] == true) {
+          final local = _find(_local.current, row.kind, row.id);
+          if (local is LedgerTransaction && local.receiptPath == null) {
+            receipts.add(row.id);
+          }
+        }
         if (newest == null || row.serverUpdatedAt.isAfter(newest)) {
           newest = row.serverUpdatedAt;
         }

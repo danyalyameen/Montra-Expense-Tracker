@@ -18,6 +18,7 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
+import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,6 +92,7 @@ extension PumpApp on WidgetTester {
     ReceiptStore? receipts,
     Analytics analytics = const NoAnalytics(),
     Subscriptions? subscriptions,
+    CloudServices cloud = const CloudServices.none(),
 
     /// Pages with endless animations (skeleton shimmer) never settle; pass
     /// `false` and pump frames manually instead.
@@ -114,6 +116,7 @@ extension PumpApp on WidgetTester {
         receipts: receipts ?? FakeReceiptStore(),
         analytics: analytics,
         subscriptions: subscriptions ?? FakeSubscriptions(),
+        cloud: cloud,
       ),
     );
     if (settle) {

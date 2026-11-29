@@ -154,6 +154,19 @@ class Settings extends Table {
   Set<Column<Object>> get primaryKey => {key};
 }
 
+/// The sync outbox: one row per record changed on this device and not
+/// yet pushed (added in schema 5).
+@DataClassName('PendingChangeRow')
+class PendingChanges extends Table {
+  TextColumn get kind => text()();
+  TextColumn get recordId => text()();
+  BoolColumn get deleted => boolean()();
+  DateTimeColumn get changedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {kind, recordId};
+}
+
 @DriftDatabase(
   tables: [
     Wallets,
@@ -166,6 +179,7 @@ class Settings extends Table {
     Debts,
     DebtPayments,
     Settings,
+    PendingChanges,
   ],
 )
 class LedgerDatabase extends _$LedgerDatabase {
@@ -173,7 +187,7 @@ class LedgerDatabase extends _$LedgerDatabase {
 
   /// Bump on every schema change and add a step to [migration].
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -207,6 +221,10 @@ class LedgerDatabase extends _$LedgerDatabase {
         // Subcategories and custom colors.
         await m.addColumn(categories, categories.parentId);
         await m.addColumn(categories, categories.argb);
+      }
+      if (from < 5) {
+        // The cloud sync outbox.
+        await m.createTable(pendingChanges);
       }
     },
   );

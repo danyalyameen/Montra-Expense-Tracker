@@ -16,6 +16,8 @@ abstract final class SettingsKeys {
   static const String analytics = 'analytics';
   static const String syncCursor = 'sync_cursor';
   static const String syncLast = 'sync_last';
+  static const String receiptsUploaded = 'receipts_uploaded';
+  static const String receiptsToFetch = 'receipts_to_fetch';
 
   /// Preferences carried in a backup. Reminders are left out: a restored
   /// phone has to grant notification permission again.

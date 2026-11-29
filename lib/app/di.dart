@@ -15,7 +15,15 @@ import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/pro/data/revenuecat_subscriptions.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
+import 'package:expense_tracker/features/sync/data/drift_change_log.dart';
+import 'package:expense_tracker/features/sync/data/supabase_cloud.dart';
+import 'package:expense_tracker/features/sync/data/tracked_ledger_repository.dart';
+import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
+import 'package:expense_tracker/features/sync/domain/receipt_sync.dart';
+import 'package:expense_tracker/features/sync/domain/sync_engine.dart';
+import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:get_it/get_it.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Service locator for app-wide singletons (config, database, repositories,
 /// SDK clients). Blocs and Cubits are not registered here; they are created
@@ -25,9 +33,12 @@ final GetIt getIt = GetIt.instance;
 Future<void> configureDependencies(AppConfig config) async {
   // Everything the user records lives in one SQLite database on the device.
   final database = LedgerDatabase(driftDatabase(name: 'ledger'));
-  final ledger = DriftLedgerRepository(database);
+  final drift = DriftLedgerRepository(database);
   final settings = DriftSettingsStore(database);
-  await Future.wait([ledger.load(), settings.load()]);
+  await Future.wait([drift.load(), settings.load()]);
+  // Every change is noted in an outbox, so Pro can sync it later.
+  final changeLog = DriftChangeLog(database);
+  final ledger = TrackedLedgerRepository(drift, changeLog);
 
   // Error tracing and product analytics, only when their keys are set
   // (env/*.json). Without them nothing leaves the phone.
@@ -64,8 +75,39 @@ Future<void> configureDependencies(AppConfig config) async {
     );
   }
 
+  // Cloud sync (Pro) when the Supabase project is configured.
+  var cloud = const CloudServices.none();
+  if (config.supabaseUrl.isNotEmpty && config.supabaseAnonKey.isNotEmpty) {
+    await Supabase.initialize(
+      url: config.supabaseUrl,
+      // The publishable (anon) key: safe in the app, row level security
+      // decides what each user can touch.
+      publishableKey: config.supabaseAnonKey,
+    );
+    final client = Supabase.instance.client;
+    final store = SupabaseCloudStore(client);
+    cloud = CloudServices(
+      auth: SupabaseCloudAuth(client),
+      store: store,
+      engine: SyncEngine(
+        repository: ledger,
+        log: changeLog,
+        cloud: store,
+        settings: settings,
+      ),
+      receipts: ReceiptSync(
+        repository: ledger,
+        cloud: R2ReceiptCloud(client),
+        store: const DeviceReceiptStore(),
+        settings: settings,
+      ),
+      localWrites: ledger.localWrites,
+    );
+  }
+
   getIt
     ..registerSingleton<AppConfig>(config)
+    ..registerSingleton<CloudServices>(cloud)
     ..registerSingleton<Subscriptions>(subscriptions)
     ..registerSingleton<ErrorReporter>(reporter)
     ..registerSingleton<Analytics>(analytics)

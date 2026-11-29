@@ -1,0 +1,224 @@
+import 'dart:async';
+
+import 'package:equatable/equatable.dart';
+import 'package:expense_tracker/core/observability/analytics.dart';
+import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
+import 'package:expense_tracker/features/sync/domain/cloud_auth.dart';
+import 'package:expense_tracker/features/sync/domain/cloud_store.dart';
+import 'package:expense_tracker/features/sync/domain/receipt_sync.dart';
+import 'package:expense_tracker/features/sync/domain/sync_engine.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+enum SyncPhase { idle, syncing, failed }
+
+final class SyncState extends Equatable {
+  const SyncState({
+    required this.available,
+    this.user,
+    this.isPro = false,
+    this.phase = SyncPhase.idle,
+    this.lastSynced,
+    this.message,
+  });
+
+  /// Whether this build has a cloud at all.
+  final bool available;
+  final CloudUser? user;
+  final bool isPro;
+  final SyncPhase phase;
+  final DateTime? lastSynced;
+  final String? message;
+
+  bool get canSync => available && user != null && isPro;
+
+  SyncState copyWith({
+    CloudUser? Function()? user,
+    bool? isPro,
+    SyncPhase? phase,
+    DateTime? lastSynced,
+    String? Function()? message,
+  }) => SyncState(
+    available: available,
+    user: user != null ? user() : this.user,
+    isPro: isPro ?? this.isPro,
+    phase: phase ?? this.phase,
+    lastSynced: lastSynced ?? this.lastSynced,
+    message: message != null ? message() : this.message,
+  );
+
+  @override
+  List<Object?> get props => [
+    available,
+    user,
+    isPro,
+    phase,
+    lastSynced,
+    message,
+  ];
+}
+
+/// Cloud sync for Pro: signed in, it syncs on launch, when the app comes
+/// back, a few seconds after each change, when Pro turns on, and when
+/// asked. One sync at a time.
+class SyncCubit extends Cubit<SyncState> {
+  SyncCubit({
+    required this._auth,
+    required this._engine,
+    required this._cloud,
+    required Subscriptions subscriptions,
+    required this._settings,
+    required this._analytics,
+    this._receipts,
+    required Stream<bool> proChanges,
+    required bool isPro,
+    required Stream<void> localWrites,
+    this.debounce = const Duration(seconds: 4),
+    DateTime Function()? clock,
+  }) : _store = subscriptions,
+       _clock = clock ?? DateTime.now,
+       super(
+         SyncState(
+           available: _auth.available && _engine != null,
+           user: _auth.currentUser,
+           isPro: isPro,
+           lastSynced: DateTime.tryParse(
+             _settings.read(SettingsKeys.syncLast) ?? '',
+           ),
+         ),
+       ) {
+    _listeners.addAll([
+      _auth.changes.listen(_onUser),
+      proChanges.listen((pro) {
+        emit(state.copyWith(isPro: pro));
+        if (pro) unawaited(sync());
+      }),
+      localWrites.listen((_) => _soon()),
+    ]);
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(sync()));
+    if (state.user case final user?) unawaited(_signedIn(user));
+  }
+
+  final CloudAuth _auth;
+  final SyncEngine? _engine;
+  final CloudStore? _cloud;
+  final Subscriptions _store;
+  final ReceiptSync? _receipts;
+  final SettingsStore _settings;
+  final Analytics _analytics;
+  final DateTime Function() _clock;
+  final Duration debounce;
+  final List<StreamSubscription<Object?>> _listeners = [];
+  late final AppLifecycleListener _lifecycle;
+  Timer? _timer;
+  Future<void>? _running;
+
+  void _soon() {
+    if (!state.canSync) return;
+    _timer?.cancel();
+    _timer = Timer(debounce, () => unawaited(sync()));
+  }
+
+  Future<void> _onUser(CloudUser? user) async {
+    final before = state.user;
+    emit(state.copyWith(user: () => user));
+    if (user != null && user.id != before?.id) await _signedIn(user);
+  }
+
+  Future<void> _signedIn(CloudUser user) async {
+    try {
+      // Pro follows the account, so other phones signed in to it get it.
+      await _store.logIn(user.id);
+      await _cloud?.refreshEntitlement();
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+    }
+    await sync();
+  }
+
+  /// Syncs now if signed in with Pro; overlapping calls share one run.
+  Future<void> sync() =>
+      _running ??= _sync().whenComplete(() => _running = null);
+
+  Future<void> _sync() async {
+    final engine = _engine;
+    if (!state.canSync || engine == null || isClosed) return;
+    emit(state.copyWith(phase: SyncPhase.syncing, message: () => null));
+    try {
+      SyncReport report;
+      try {
+        report = await engine.sync();
+      } on CloudPermissionException {
+        // Pro was just bought: the server may not know yet. Ask it to
+        // check with the store, then try once more.
+        await _cloud?.refreshEntitlement();
+        report = await engine.sync();
+      }
+      try {
+        await _receipts?.run(report.receiptsToFetch);
+      } on Object catch (error, stackTrace) {
+        addError(error, stackTrace); // photos retry next time
+      }
+      final now = _clock();
+      unawaited(_settings.write(SettingsKeys.syncLast, now.toIso8601String()));
+      unawaited(_analytics.track(AnalyticsEvent.syncCompleted));
+      if (!isClosed) {
+        emit(state.copyWith(phase: SyncPhase.idle, lastSynced: now));
+      }
+    } on CloudPermissionException {
+      _failed('Pro could not be confirmed yet. Try again in a minute.');
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+      _failed('Could not sync. It will try again when you are online.');
+    }
+  }
+
+  void _failed(String message) {
+    unawaited(_analytics.track(AnalyticsEvent.syncFailed));
+    if (!isClosed) {
+      emit(state.copyWith(phase: SyncPhase.failed, message: () => message));
+    }
+  }
+
+  Future<void> sendCode(String email) {
+    unawaited(_analytics.track(AnalyticsEvent.signInStarted));
+    return _auth.sendCode(email);
+  }
+
+  Future<void> verifyCode(String email, String code) async {
+    await _auth.verifyCode(email, code);
+    unawaited(_analytics.track(AnalyticsEvent.signInCompleted));
+  }
+
+  /// Signs out; the data stays on this phone. Signing in again (to any
+  /// account) uploads it again rather than assuming the cloud has it.
+  Future<void> signOut() async {
+    await _auth.signOut();
+    try {
+      await _store.logOut();
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+    }
+    await _settings.write(SettingsKeys.syncCursor, null);
+    if (!isClosed) emit(state.copyWith(user: () => null));
+  }
+
+  /// Deletes the account and its cloud data; this phone keeps its data.
+  Future<void> deleteAccount() async {
+    await _auth.deleteAccount();
+    await _settings.write(SettingsKeys.syncCursor, null);
+    unawaited(_analytics.track(AnalyticsEvent.accountDeleted));
+    if (!isClosed) emit(state.copyWith(user: () => null));
+  }
+
+  @override
+  Future<void> close() async {
+    _timer?.cancel();
+    _lifecycle.dispose();
+    for (final s in _listeners) {
+      await s.cancel();
+    }
+    return super.close();
+  }
+}

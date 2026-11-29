@@ -61,6 +61,9 @@ abstract final class RecordCodec {
       'categoryId': t.categoryId,
       'note': t.note,
       'occurredAt': t.occurredAt.toIso8601String(),
+      // The photo itself stays on the device (or in cloud storage for Pro);
+      // this tells other devices there is one to fetch.
+      'hasReceipt': t.receiptPath != null,
     },
     Budget b => {
       'id': b.id,

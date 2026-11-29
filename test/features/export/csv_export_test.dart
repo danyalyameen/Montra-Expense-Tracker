@@ -88,7 +88,11 @@ void main() {
       initialLocation: AppRoutes.profile,
       fileSharer: FakeFileSharer(shared),
     );
-    await tester.ensureVisible(find.text('Export data'));
+    await tester.scrollUntilVisible(
+      find.text('Export data'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export data'));
     await tester.pumpAndSettle();

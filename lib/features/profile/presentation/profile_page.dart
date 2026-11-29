@@ -21,6 +21,7 @@ import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:expense_tracker/features/sync/presentation/cloud_sync_section.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -245,6 +246,8 @@ class ProfilePage extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: AppSpacing.xxl),
+        const CloudSyncSection(),
         const SizedBox(height: AppSpacing.xxl),
         GroupedSection(
           header: 'Data',

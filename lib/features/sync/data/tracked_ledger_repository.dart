@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/sync/domain/change_log.dart';
@@ -16,6 +18,18 @@ final class TrackedLedgerRepository implements LedgerRepository {
   final LedgerRepository _inner;
   final ChangeLog _log;
   final DateTime Function() _clock;
+  final StreamController<void> _writes = StreamController.broadcast();
+
+  /// Fires after each change made in the app (not ones pulled from the
+  /// cloud), so sync can follow shortly after.
+  Stream<void> get localWrites => _writes.stream;
+
+  Future<void> _logged(
+    Iterable<(RecordKind, String, {bool deleted})> changes,
+  ) async {
+    await _log.record(changes, _clock().toUtc());
+    _writes.add(null);
+  }
 
   /// For the sync engine: writes without recording.
   LedgerRepository get untracked => _inner;
@@ -28,7 +42,7 @@ final class TrackedLedgerRepository implements LedgerRepository {
 
   Future<void> _then(Future<void> write, Iterable<_Change> changes) async {
     await write;
-    await _log.record(changes, _clock().toUtc());
+    await _logged(changes);
   }
 
   static _Change _upsert(RecordKind kind, String id) =>
@@ -130,7 +144,7 @@ final class TrackedLedgerRepository implements LedgerRepository {
     await _inner.deleteCategories(ids, moveTo: moveTo);
     final after = current;
     final remainingBudgets = {for (final b in after.budgets) b.id};
-    await _log.record([
+    await _logged([
       for (final id in ids) _delete(RecordKind.category, id),
       for (final id in movedTransactions) _upsert(RecordKind.transaction, id),
       for (final id in movedRecurring) _upsert(RecordKind.recurring, id),
@@ -138,7 +152,7 @@ final class TrackedLedgerRepository implements LedgerRepository {
         remainingBudgets.contains(id)
             ? _upsert(RecordKind.budget, id)
             : _delete(RecordKind.budget, id),
-    ], _clock().toUtc());
+    ]);
   }
 
   @override
@@ -151,9 +165,9 @@ final class TrackedLedgerRepository implements LedgerRepository {
       for (final (kind, record) in recordsOf(snapshot))
         (kind, recordId(record)),
     };
-    await _log.record([
+    await _logged([
       for (final (kind, id) in before.difference(after)) _delete(kind, id),
       for (final (kind, id) in after) _upsert(kind, id),
-    ], _clock().toUtc());
+    ]);
   }
 }

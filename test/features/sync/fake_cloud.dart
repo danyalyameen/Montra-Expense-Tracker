@@ -1,5 +1,14 @@
+import 'dart:async';
+
+import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
+import 'package:expense_tracker/features/sync/data/tracked_ledger_repository.dart';
+import 'package:expense_tracker/features/sync/domain/change_log.dart';
+import 'package:expense_tracker/features/sync/domain/cloud_auth.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_store.dart';
 import 'package:expense_tracker/features/sync/domain/record_codec.dart';
+import 'package:expense_tracker/features/sync/domain/sync_engine.dart';
 
 /// The server's rules (supabase/migrations/*_sync.sql) in memory: newest
 /// version wins, tombstones, a server clock and a sequence for pulls.
@@ -13,6 +22,9 @@ class FakeCloud implements CloudStore {
   int pushes = 0;
   bool pro = true;
   int entitlementRefreshes = 0;
+
+  /// Runs on each entitlement refresh, e.g. the server learning of Pro.
+  void Function()? onRefresh;
 
   @override
   Future<void> push(List<OutgoingRecord> records) async {
@@ -52,5 +64,81 @@ class FakeCloud implements CloudStore {
           .toList();
 
   @override
-  Future<void> refreshEntitlement() async => entitlementRefreshes++;
+  Future<void> refreshEntitlement() async {
+    entitlementRefreshes++;
+    onRefresh?.call();
+  }
+}
+
+/// Email-code sign-in in memory. The code is always [code].
+class FakeCloudAuth implements CloudAuth {
+  FakeCloudAuth({this.user, this.code = '123456'});
+
+  CloudUser? user;
+  final String code;
+  final List<String> codesSentTo = [];
+  bool deleted = false;
+  Object? failDelete;
+  // ignore: close_sinks, lives as long as the test.
+  final StreamController<CloudUser?> _changes = StreamController.broadcast();
+
+  @override
+  bool get available => true;
+
+  @override
+  CloudUser? get currentUser => user;
+
+  @override
+  Stream<CloudUser?> get changes => _changes.stream;
+
+  @override
+  Future<void> sendCode(String email) async => codesSentTo.add(email);
+
+  @override
+  Future<void> verifyCode(String email, String code) async {
+    if (code != this.code) {
+      throw const CloudAuthException('That code is not right.');
+    }
+    _changes.add(user = CloudUser(id: 'user-1', email: email));
+  }
+
+  @override
+  Future<void> signOut() async => _changes.add(user = null);
+
+  @override
+  Future<void> deleteAccount() async {
+    if (failDelete case final error?) throw error;
+    deleted = true;
+    _changes.add(user = null);
+  }
+}
+
+/// One phone: its database, outbox, settings and sync engine.
+class Device {
+  Device(this.cloud, this.clock, {LedgerSnapshot? seed}) {
+    repo = TrackedLedgerRepository(
+      InMemoryLedgerRepository(seed: seed),
+      log,
+      clock: clock,
+    );
+    engine = SyncEngine(
+      repository: repo,
+      log: log,
+      cloud: cloud,
+      settings: settings,
+      clock: clock,
+    );
+  }
+
+  final FakeCloud cloud;
+  final DateTime Function() clock;
+  final InMemoryChangeLog log = InMemoryChangeLog();
+  final InMemorySettingsStore settings = InMemorySettingsStore();
+  late final TrackedLedgerRepository repo;
+  late final SyncEngine engine;
+
+  LedgerSnapshot get data => repo.current;
+
+  LedgerTransaction tx(String id) =>
+      data.transactions.singleWhere((t) => t.id == id);
 }

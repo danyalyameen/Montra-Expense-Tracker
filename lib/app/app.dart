@@ -25,6 +25,8 @@ import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart'
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
+import 'package:expense_tracker/features/sync/presentation/sync_cubit.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -45,6 +47,7 @@ class App extends StatefulWidget {
     this.receipts = const DeviceReceiptStore(),
     this.analytics = const NoAnalytics(),
     this.subscriptions = const UnavailableSubscriptions(),
+    this.cloud = const CloudServices.none(),
     super.key,
   });
 
@@ -59,6 +62,7 @@ class App extends StatefulWidget {
   final ReceiptStore receipts;
   final Analytics analytics;
   final Subscriptions subscriptions;
+  final CloudServices cloud;
 
   @override
   State<App> createState() => _AppState();
@@ -142,6 +146,24 @@ class _AppState extends State<App> {
               subscriptions: widget.subscriptions,
               analytics: widget.analytics,
             ),
+          ),
+          BlocProvider(
+            lazy: false, // syncs from launch
+            create: (context) {
+              final pro = context.read<ProCubit>();
+              return SyncCubit(
+                auth: widget.cloud.auth,
+                engine: widget.cloud.engine,
+                cloud: widget.cloud.store,
+                receipts: widget.cloud.receipts,
+                subscriptions: widget.subscriptions,
+                settings: widget.settings,
+                analytics: widget.analytics,
+                proChanges: pro.stream.map((s) => s.isPro).distinct(),
+                isPro: pro.state.isPro,
+                localWrites: widget.cloud.localWrites,
+              );
+            },
           ),
           BlocProvider(
             create: (_) => AnalyticsConsentCubit(
