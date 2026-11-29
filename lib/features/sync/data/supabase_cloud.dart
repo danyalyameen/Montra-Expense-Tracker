@@ -64,7 +64,9 @@ final class SupabaseCloudStore implements CloudStore {
   }
 }
 
-/// [CloudAuth] with Supabase email one-time codes.
+/// [CloudAuth] with Supabase email and password. Supabase's "Confirm
+/// signup" and "Reset password" emails must show the code ({{ .Token }}),
+/// see docs/backend.md.
 final class SupabaseCloudAuth implements CloudAuth {
   SupabaseCloudAuth(this._client);
 
@@ -83,27 +85,60 @@ final class SupabaseCloudAuth implements CloudAuth {
   Stream<CloudUser?> get changes =>
       _client.auth.onAuthStateChange.map((s) => _user(s.session?.user));
 
-  @override
-  Future<void> sendCode(String email) async {
+  Future<T> _guard<T>(Future<T> Function() step) async {
     try {
-      await _client.auth.signInWithOtp(email: email, shouldCreateUser: true);
+      return await step();
     } on AuthException catch (e) {
-      throw CloudAuthException(_friendly(e));
+      throw CloudAuthException(friendlyMessage(e.code, e.statusCode));
     }
   }
 
   @override
-  Future<void> verifyCode(String email, String code) async {
+  Future<void> signIn(String email, String password) async {
     try {
-      await _client.auth.verifyOTP(
-        email: email,
-        token: code,
-        type: OtpType.email,
-      );
+      await _client.auth.signInWithPassword(email: email, password: password);
     } on AuthException catch (e) {
-      throw CloudAuthException(_friendly(e));
+      if (e.code == 'email_not_confirmed') {
+        await _guard(() => resendConfirmation(email));
+        throw const CloudAuthException(
+          'Confirm your email first. We have sent you a new code.',
+          unconfirmed: true,
+        );
+      }
+      throw CloudAuthException(friendlyMessage(e.code, e.statusCode));
     }
   }
+
+  @override
+  Future<bool> signUp(String email, String password) => _guard(() async {
+    final res = await _client.auth.signUp(email: email, password: password);
+    return res.session != null;
+  });
+
+  @override
+  Future<void> confirmSignUp(String email, String code) => _guard(
+    () =>
+        _client.auth.verifyOTP(email: email, token: code, type: OtpType.signup),
+  );
+
+  @override
+  Future<void> resendConfirmation(String email) =>
+      _guard(() => _client.auth.resend(type: OtpType.signup, email: email));
+
+  @override
+  Future<void> sendPasswordReset(String email) =>
+      _guard(() => _client.auth.resetPasswordForEmail(email));
+
+  @override
+  Future<void> resetPassword(String email, String code, String newPassword) =>
+      _guard(() async {
+        await _client.auth.verifyOTP(
+          email: email,
+          token: code,
+          type: OtpType.recovery,
+        );
+        await _client.auth.updateUser(UserAttributes(password: newPassword));
+      });
 
   @override
   Future<void> signOut() => _client.auth.signOut();
@@ -114,17 +149,27 @@ final class SupabaseCloudAuth implements CloudAuth {
     await _client.auth.signOut();
   }
 
-  static String _friendly(AuthException e) {
-    final message = e.message.toLowerCase();
-    if (message.contains('expired') || message.contains('invalid')) {
-      return 'That code is wrong or has expired. Ask for a new one.';
-    }
-    if (message.contains('rate') || e.statusCode == '429') {
-      return 'Too many tries. Wait a minute, then try again.';
-    }
-    if (message.contains('email')) return 'Check the email address.';
-    return 'Could not sign in. Check your connection and try again.';
-  }
+  /// What to tell the user for a Supabase Auth error code.
+  static String friendlyMessage(String? code, String? status) => switch (code) {
+    'invalid_credentials' => 'Wrong email or password.',
+    'user_already_exists' || 'email_exists' =>
+      'An account with this email already exists. Sign in instead.',
+    'weak_password' =>
+      'Choose a stronger password: at least 8 characters, with letters '
+          'and numbers.',
+    'same_password' => 'Choose a password you have not used before.',
+    'otp_expired' ||
+    'otp_invalid' => 'That code is wrong or has expired. Ask for a new one.',
+    'email_address_invalid' ||
+    'validation_failed' => 'Check the email address.',
+    'over_email_send_rate_limit' ||
+    'over_request_rate_limit' ||
+    'over_sms_send_rate_limit' =>
+      'Too many tries. Wait a minute, then try again.',
+    'signup_disabled' => 'New accounts are not open right now.',
+    _ when status == '429' => 'Too many tries. Wait a minute, then try again.',
+    _ => 'Something went wrong. Check your connection and try again.',
+  };
 }
 
 /// [ReceiptCloud] on Cloudflare R2, through short-lived links from the

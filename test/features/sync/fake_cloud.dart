@@ -70,12 +70,20 @@ class FakeCloud implements CloudStore {
   }
 }
 
-/// Email-code sign-in in memory. The code is always [code].
+/// Email and password sign-in in memory. Every emailed code is [code].
 class FakeCloudAuth implements CloudAuth {
-  FakeCloudAuth({this.user, this.code = '123456'});
+  FakeCloudAuth({
+    this.user,
+    this.code = '123456',
+    Map<String, String>? accounts,
+  }) : accounts = accounts ?? {};
 
   CloudUser? user;
   final String code;
+
+  /// Email to password, for accounts that exist.
+  final Map<String, String> accounts;
+  final Set<String> unconfirmed = {};
   final List<String> codesSentTo = [];
   bool deleted = false;
   Object? failDelete;
@@ -91,15 +99,67 @@ class FakeCloudAuth implements CloudAuth {
   @override
   Stream<CloudUser?> get changes => _changes.stream;
 
-  @override
-  Future<void> sendCode(String email) async => codesSentTo.add(email);
+  void _signedIn(String email) =>
+      _changes.add(user = CloudUser(id: 'user-1', email: email));
+
+  void _checkCode(String code) {
+    if (code != this.code) {
+      throw const CloudAuthException(
+        'That code is wrong or has expired. Ask for a new one.',
+      );
+    }
+  }
 
   @override
-  Future<void> verifyCode(String email, String code) async {
-    if (code != this.code) {
-      throw const CloudAuthException('That code is not right.');
+  Future<void> signIn(String email, String password) async {
+    if (accounts[email] != password) {
+      throw const CloudAuthException('Wrong email or password.');
     }
-    _changes.add(user = CloudUser(id: 'user-1', email: email));
+    if (unconfirmed.contains(email)) {
+      codesSentTo.add(email);
+      throw const CloudAuthException(
+        'Confirm your email first. We have sent you a new code.',
+        unconfirmed: true,
+      );
+    }
+    _signedIn(email);
+  }
+
+  @override
+  Future<bool> signUp(String email, String password) async {
+    if (accounts.containsKey(email)) {
+      throw const CloudAuthException(
+        'An account with this email already exists. Sign in instead.',
+      );
+    }
+    accounts[email] = password;
+    unconfirmed.add(email);
+    codesSentTo.add(email);
+    return false;
+  }
+
+  @override
+  Future<void> confirmSignUp(String email, String code) async {
+    _checkCode(code);
+    unconfirmed.remove(email);
+    _signedIn(email);
+  }
+
+  @override
+  Future<void> resendConfirmation(String email) async => codesSentTo.add(email);
+
+  @override
+  Future<void> sendPasswordReset(String email) async => codesSentTo.add(email);
+
+  @override
+  Future<void> resetPassword(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
+    _checkCode(code);
+    accounts[email] = newPassword;
+    _signedIn(email);
   }
 
   @override

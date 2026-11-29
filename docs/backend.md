@@ -40,17 +40,28 @@ ships inside the app.
 1. Create a project (choose the region closest to most users).
 2. **Project Settings → API**: copy the URL and the publishable key into
    `env/prod.json`.
-3. **Authentication → Sign In / Providers → Email**: enabled. Email OTP
-   length: 6.
-4. **Authentication → Emails → Templates → Magic Link**: the app signs in
-   with a code, not a link, so the email must show the code. Replace the
-   body with:
+3. **Authentication → Sign In / Providers → Email**: enabled, **Confirm
+   email** on, minimum password length **8**.
+4. **Authentication → Emails → Templates**: the app has no web links, so
+   the emails must show a 6-digit code (`{{ .Token }}`):
 
-   ```html
-   <h2>Your sign-in code</h2>
-   <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
-   <p>It expires in one hour. If you did not ask for it, ignore this email.</p>
-   ```
+   - **Confirm signup**:
+
+     ```html
+     <h2>Confirm your email</h2>
+     <p>Enter this code in Tilly to finish creating your account:</p>
+     <p style="font-size:28px;font-weight:700;letter-spacing:4px">{{ .Token }}</p>
+     <p>If you did not create a Tilly account, you can ignore this email.</p>
+     ```
+
+   - **Reset Password**:
+
+     ```html
+     <h2>Reset your password</h2>
+     <p>Enter this code in Tilly, then choose a new password:</p>
+     <p style="font-size:28px;font-weight:700;letter-spacing:4px">{{ .Token }}</p>
+     <p>If you did not ask to reset your password, you can ignore this email.</p>
+     ```
 
 5. **Authentication → Emails → SMTP Settings**: set up your own SMTP
    (Resend, Postmark, Amazon SES...). Supabase's built-in sender is only
@@ -156,7 +167,8 @@ With `env/prod.json` filled in, on a phone whose Google account is a
 **license tester** in Play Console:
 
 1. Profile → Get Pro → buy monthly. The test card charges nothing.
-2. Profile → Cloud sync → Turn on → the email arrives with a 6-digit code.
+2. Profile → Cloud sync → Turn on → Create an account → the email arrives
+   with a 6-digit code; enter it. Sign out and sign in again with the password.
 3. Add an expense with a receipt photo, wait a few seconds, then check
    `sync_records` in the Supabase table editor and the photo in R2.
 4. Sign in on a second phone with the same email: the data and photo

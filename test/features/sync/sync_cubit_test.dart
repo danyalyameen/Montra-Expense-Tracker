@@ -74,34 +74,40 @@ void main() {
     await sync.close();
   });
 
-  test('signing in links Pro to the account and uploads everything', () async {
-    final sync = cubit();
-    expect(sync.state.user, isNull);
-    await sync.sendCode('sam@example.com');
-    await sync.verifyCode('sam@example.com', '123456');
-    await pumpEventQueue();
+  test(
+    'creating an account links Pro to the account and uploads everything',
+    () async {
+      final sync = cubit();
+      expect(sync.state.user, isNull);
+      expect(await sync.signUp('sam@example.com', 'correct horse 1'), isFalse);
+      await sync.confirmSignUp('sam@example.com', '123456');
+      await pumpEventQueue();
 
-    expect(sync.state.user?.email, 'sam@example.com');
-    expect(store.loggedIn, ['user-1']);
-    expect(cloud.entitlementRefreshes, greaterThan(0));
-    expect(inCloud('t-salary'), isTrue);
-    expect(sync.state.lastSynced, now);
-    expect(device.settings.read(SettingsKeys.syncLast), now.toIso8601String());
-    expect(
-      analytics.names,
-      containsAll([
-        AnalyticsEvent.signInStarted,
-        AnalyticsEvent.signInCompleted,
-        AnalyticsEvent.syncCompleted,
-      ]),
-    );
-    await sync.close();
-  });
+      expect(sync.state.user?.email, 'sam@example.com');
+      expect(store.loggedIn, ['user-1']);
+      expect(cloud.entitlementRefreshes, greaterThan(0));
+      expect(inCloud('t-salary'), isTrue);
+      expect(sync.state.lastSynced, now);
+      expect(
+        device.settings.read(SettingsKeys.syncLast),
+        now.toIso8601String(),
+      );
+      expect(
+        analytics.names,
+        containsAll([
+          AnalyticsEvent.signInStarted,
+          AnalyticsEvent.signInCompleted,
+          AnalyticsEvent.syncCompleted,
+        ]),
+      );
+      await sync.close();
+    },
+  );
 
   test('a wrong code says so and stays signed out', () async {
     final sync = cubit();
     await expectLater(
-      sync.verifyCode('sam@example.com', '000000'),
+      sync.confirmSignUp('sam@example.com', '000000'),
       throwsA(isA<CloudAuthException>()),
     );
     expect(sync.state.user, isNull);

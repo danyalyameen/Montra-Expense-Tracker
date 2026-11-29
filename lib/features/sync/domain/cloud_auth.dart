@@ -12,16 +12,21 @@ final class CloudUser extends Equatable {
 
 /// Thrown for a sign-in step that did not work; [message] is for the user.
 final class CloudAuthException implements Exception {
-  const CloudAuthException(this.message);
+  const CloudAuthException(this.message, {this.unconfirmed = false});
 
   final String message;
+
+  /// The account exists but its email is not confirmed yet; a new code
+  /// has been sent.
+  final bool unconfirmed;
 
   @override
   String toString() => 'CloudAuthException: $message';
 }
 
-/// Signing in for cloud sync, with a one-time code sent by email (no
-/// password to remember or leak).
+/// Signing in for cloud sync with an email and a password. A new account
+/// confirms its email with a 6-digit code from that email; a forgotten
+/// password is reset the same way.
 abstract interface class CloudAuth {
   /// False when this build has no cloud configured.
   bool get available;
@@ -30,9 +35,21 @@ abstract interface class CloudAuth {
 
   Stream<CloudUser?> get changes;
 
-  Future<void> sendCode(String email);
+  Future<void> signIn(String email, String password);
 
-  Future<void> verifyCode(String email, String code);
+  /// Creates the account and emails a code to confirm it. Returns true when
+  /// the account is signed in straight away (no confirmation needed).
+  Future<bool> signUp(String email, String password);
+
+  Future<void> confirmSignUp(String email, String code);
+
+  Future<void> resendConfirmation(String email);
+
+  /// Emails a code for setting a new password.
+  Future<void> sendPasswordReset(String email);
+
+  /// Sets [newPassword] with the code from [sendPasswordReset], and signs in.
+  Future<void> resetPassword(String email, String code, String newPassword);
 
   Future<void> signOut();
 
@@ -57,10 +74,24 @@ final class UnavailableCloudAuth implements CloudAuth {
   );
 
   @override
-  Future<void> sendCode(String email) => Future.error(_message);
+  Future<void> signIn(String email, String password) => Future.error(_message);
 
   @override
-  Future<void> verifyCode(String email, String code) => Future.error(_message);
+  Future<bool> signUp(String email, String password) => Future.error(_message);
+
+  @override
+  Future<void> confirmSignUp(String email, String code) =>
+      Future.error(_message);
+
+  @override
+  Future<void> resendConfirmation(String email) => Future.error(_message);
+
+  @override
+  Future<void> sendPasswordReset(String email) => Future.error(_message);
+
+  @override
+  Future<void> resetPassword(String email, String code, String newPassword) =>
+      Future.error(_message);
 
   @override
   Future<void> signOut() async {}

@@ -181,13 +181,34 @@ class SyncCubit extends Cubit<SyncState> {
     }
   }
 
-  Future<void> sendCode(String email) {
+  Future<void> signIn(String email, String password) async {
     unawaited(_analytics.track(AnalyticsEvent.signInStarted));
-    return _auth.sendCode(email);
+    await _auth.signIn(email, password);
+    unawaited(_analytics.track(AnalyticsEvent.signInCompleted));
   }
 
-  Future<void> verifyCode(String email, String code) async {
-    await _auth.verifyCode(email, code);
+  /// Returns true when signed in straight away; otherwise a code to confirm
+  /// the email is on its way.
+  Future<bool> signUp(String email, String password) async {
+    unawaited(_analytics.track(AnalyticsEvent.signInStarted));
+    final signedIn = await _auth.signUp(email, password);
+    if (signedIn) unawaited(_analytics.track(AnalyticsEvent.signInCompleted));
+    return signedIn;
+  }
+
+  Future<void> confirmSignUp(String email, String code) async {
+    await _auth.confirmSignUp(email, code);
+    unawaited(_analytics.track(AnalyticsEvent.signInCompleted));
+  }
+
+  Future<void> resendConfirmation(String email) =>
+      _auth.resendConfirmation(email);
+
+  Future<void> sendPasswordReset(String email) =>
+      _auth.sendPasswordReset(email);
+
+  Future<void> resetPassword(String email, String code, String password) async {
+    await _auth.resetPassword(email, code, password);
     unawaited(_analytics.track(AnalyticsEvent.signInCompleted));
   }
 

@@ -377,10 +377,7 @@ void main() {
     await toSection(tester);
     await tester.tap(find.text('Turn on cloud sync'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'ayesha@example.com');
-    await tester.tap(find.text('Send code'));
-    await tester.pumpAndSettle();
-    await _capture(tester, key, '23_sign_in_code');
+    await _capture(tester, key, '23_sign_in');
   });
 
   _screenshot('analytics question', (tester) async {

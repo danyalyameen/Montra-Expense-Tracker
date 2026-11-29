@@ -45,7 +45,7 @@ void main() {
     expect(find.text(r'$4.99'), findsWidgets);
   });
 
-  testWidgets('signs in with an email code and syncs', (tester) async {
+  Future<void> openSignIn(WidgetTester tester) async {
     await tester.pumpApp(
       initialLocation: AppRoutes.profile,
       cloud: services(),
@@ -54,34 +54,119 @@ void main() {
     await openSection(tester);
     await tester.tap(find.text('Turn on cloud sync'));
     await tester.pumpAndSettle();
+  }
 
-    await tester.enterText(find.byType(TextField), 'not an email');
-    await tester.tap(find.text('Send code'));
+  Finder field(String hint) => find.widgetWithText(TextField, hint);
+
+  testWidgets('creates an account, confirms the email and syncs', (
+    tester,
+  ) async {
+    await openSignIn(tester);
+    await tester.tap(find.text('New here? Create an account'));
     await tester.pumpAndSettle();
-    expect(find.text('Enter your email address'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'sam@example.com');
-    await tester.tap(find.text('Send code'));
+    await tester.enterText(field('Email'), 'not an email');
+    await tester.enterText(field('New password (8+ characters)'), 'short');
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid email address.'), findsOneWidget);
+
+    await tester.enterText(field('Email'), 'sam@example.com');
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use at least 8 characters.'), findsOneWidget);
+
+    await tester.enterText(
+      field('New password (8+ characters)'),
+      'correct horse 1',
+    );
+    await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
     expect(auth.codesSentTo, ['sam@example.com']);
-    expect(find.textContaining('We sent a code to sam@example.com'), findsOne);
+    expect(find.textContaining('to confirm your email'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '999999');
-    await tester.tap(find.text('Verify'));
+    await tester.enterText(field('6-digit code'), '999999');
+    await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(find.text('That code is not right.'), findsOneWidget);
+    expect(find.textContaining('wrong or has expired'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '123456');
-    await tester.tap(find.text('Verify'));
+    await tester.enterText(field('6-digit code'), '123456');
+    await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
     expect(find.text('Cloud sync is on'), findsOneWidget);
     expect(find.text('sam@example.com'), findsOneWidget);
-    expect(find.text('Synced just now'), findsOneWidget);
     expect(
       cloud.rows.containsKey((RecordKind.transaction, 't-salary')),
       isTrue,
     );
+  });
+
+  testWidgets('signs in with email and password; a wrong one says so', (
+    tester,
+  ) async {
+    auth.accounts['sam@example.com'] = 'correct horse 1';
+    await openSignIn(tester);
+
+    await tester.enterText(field('Email'), 'sam@example.com');
+    await tester.enterText(field('Password'), 'wrong password');
+    await tester.tap(find.text('Sign in').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Wrong email or password.'), findsOneWidget);
+
+    await tester.enterText(field('Password'), 'correct horse 1');
+    await tester.tap(find.text('Sign in').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Cloud sync is on'), findsOneWidget);
+  });
+
+  testWidgets('the password can be shown and hidden', (tester) async {
+    await openSignIn(tester);
+    TextField password() => tester.widget<TextField>(field('Password'));
+    expect(password().obscureText, isTrue);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pumpAndSettle();
+    expect(password().obscureText, isFalse);
+  });
+
+  testWidgets('an unconfirmed account is sent to the code step', (
+    tester,
+  ) async {
+    auth
+      ..accounts['sam@example.com'] = 'correct horse 1'
+      ..unconfirmed.add('sam@example.com');
+    await openSignIn(tester);
+    await tester.enterText(field('Email'), 'sam@example.com');
+    await tester.enterText(field('Password'), 'correct horse 1');
+    await tester.tap(find.text('Sign in').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Confirm your email first'), findsOneWidget);
+
+    await tester.enterText(field('6-digit code'), '123456');
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cloud sync is on'), findsOneWidget);
+  });
+
+  testWidgets('a forgotten password is reset with a code', (tester) async {
+    auth.accounts['sam@example.com'] = 'old password 1';
+    await openSignIn(tester);
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Email'), 'sam@example.com');
+    await tester.tap(find.text('Send code'));
+    await tester.pumpAndSettle();
+    expect(auth.codesSentTo, ['sam@example.com']);
+
+    await tester.enterText(field('6-digit code'), '123456');
+    await tester.enterText(
+      field('New password (8+ characters)'),
+      'new password 2',
+    );
+    await tester.tap(find.text('Reset password'));
+    await tester.pumpAndSettle();
+    expect(auth.accounts['sam@example.com'], 'new password 2');
+    expect(find.text('Cloud sync is on'), findsOneWidget);
   });
 
   testWidgets('signing out asks first and keeps the data', (tester) async {

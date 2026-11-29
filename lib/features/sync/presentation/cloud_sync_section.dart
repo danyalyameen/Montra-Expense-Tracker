@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:expense_tracker/app/router/app_router.dart';
+import 'package:expense_tracker/core/config/brand.dart';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
@@ -62,7 +63,7 @@ class CloudSyncSection extends StatelessWidget {
         GroupedRow(
           icon: AppIcons.cloud,
           title: 'Turn on cloud sync',
-          subtitle: 'Sign in with your email, no password needed',
+          subtitle: 'Sign in or create an account',
           showChevron: true,
           onTap: () => showSignInSheet(context),
         ),
@@ -203,12 +204,15 @@ class CloudSyncSection extends StatelessWidget {
       false;
 }
 
-/// Email, then the 6-digit code from the email. No password.
+/// Sign in with email and password, or create an account (confirmed with a
+/// code from the email), or reset a forgotten password with a code.
 Future<void> showSignInSheet(BuildContext context) => showGlassSheet<void>(
   context,
-  title: 'Turn on cloud sync',
+  title: 'Your ${Brand.appName} account',
   builder: (_) => const _SignIn(),
 );
+
+enum _Step { signIn, signUp, confirm, forgot, reset }
 
 class _SignIn extends StatefulWidget {
   const _SignIn();
@@ -219,30 +223,51 @@ class _SignIn extends StatefulWidget {
 
 class _SignInState extends State<_SignIn> {
   final TextEditingController _email = TextEditingController();
+  final TextEditingController _password = TextEditingController();
   final TextEditingController _code = TextEditingController();
-  bool _codeSent = false;
+  _Step _step = _Step.signIn;
   bool _busy = false;
+  bool _showPassword = false;
   String? _error;
+  String? _notice;
 
+  static const int minPassword = 8;
   static final RegExp _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  String get _emailText => _email.text.trim();
 
   @override
   void dispose() {
     _email.dispose();
+    _password.dispose();
     _code.dispose();
     super.dispose();
   }
 
-  Future<void> _run(Future<void> Function() step) async {
-    if (_busy) return;
+  void _go(_Step step, {String? notice}) => setState(() {
+    _step = step;
+    _error = null;
+    _notice = notice;
+    _code.clear();
+    if (step == _Step.reset || step == _Step.signUp) _password.clear();
+  });
+
+  Future<void> _run(Future<void> Function(SyncCubit sync) step) async {
+    if (_busy) return; // one request at a time, even on a double tap
+    final sync = context.read<SyncCubit>();
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await step();
+      await step(sync);
     } on CloudAuthException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (!mounted) return;
+      if (e.unconfirmed) {
+        _go(_Step.confirm, notice: e.message);
+      } else {
+        setState(() => _error = e.message);
+      }
     } on Object {
       if (mounted) {
         setState(() => _error = 'Something went wrong. Please try again.');
@@ -252,92 +277,247 @@ class _SignInState extends State<_SignIn> {
     }
   }
 
-  Future<void> _send() async {
-    final email = _email.text.trim();
-    if (!_emailShape.hasMatch(email)) {
-      setState(() => _error = 'Enter your email address');
-      return;
+  String? _checkEmail() =>
+      _emailShape.hasMatch(_emailText) ? null : 'Enter a valid email address.';
+
+  String? _checkPassword() => _password.text.length >= minPassword
+      ? null
+      : 'Use at least $minPassword characters.';
+
+  String? _checkCode() => _code.text.trim().length >= 6
+      ? null
+      : 'Enter the 6-digit code from the email.';
+
+  bool _valid(List<String? Function()> checks) {
+    for (final check in checks) {
+      if (check() case final message?) {
+        setState(() => _error = message);
+        return false;
+      }
     }
-    await _run(() async {
-      await context.read<SyncCubit>().sendCode(email);
-      if (mounted) setState(() => _codeSent = true);
-    });
+    return true;
   }
 
-  Future<void> _verify() async {
-    final code = _code.text.trim();
-    if (code.length < 6) {
-      setState(() => _error = 'Enter the 6-digit code from the email');
-      return;
-    }
-    await _run(() async {
-      await context.read<SyncCubit>().verifyCode(_email.text.trim(), code);
-      if (mounted) Navigator.of(context).pop();
-    });
+  void _close() {
+    if (mounted) Navigator.of(context).pop();
   }
+
+  Future<void> _submit() async {
+    switch (_step) {
+      case _Step.signIn:
+        if (!_valid([
+          _checkEmail,
+          () => _password.text.isEmpty ? 'Enter your password.' : null,
+        ])) {
+          return;
+        }
+        await _run((sync) async {
+          await sync.signIn(_emailText, _password.text);
+          _close();
+        });
+      case _Step.signUp:
+        if (!_valid([_checkEmail, _checkPassword])) return;
+        await _run((sync) async {
+          final signedIn = await sync.signUp(_emailText, _password.text);
+          if (signedIn) {
+            _close();
+          } else if (mounted) {
+            _go(_Step.confirm);
+          }
+        });
+      case _Step.confirm:
+        if (!_valid([_checkCode])) return;
+        await _run((sync) async {
+          await sync.confirmSignUp(_emailText, _code.text.trim());
+          _close();
+        });
+      case _Step.forgot:
+        if (!_valid([_checkEmail])) return;
+        await _run((sync) async {
+          await sync.sendPasswordReset(_emailText);
+          if (mounted) _go(_Step.reset);
+        });
+      case _Step.reset:
+        if (!_valid([_checkCode, _checkPassword])) return;
+        await _run((sync) async {
+          await sync.resetPassword(
+            _emailText,
+            _code.text.trim(),
+            _password.text,
+          );
+          _close();
+        });
+    }
+  }
+
+  Future<void> _resend() => _run((sync) async {
+    if (_step == _Step.reset) {
+      await sync.sendPasswordReset(_emailText);
+    } else {
+      await sync.resendConfirmation(_emailText);
+    }
+    if (mounted) setState(() => _notice = 'We have sent you a new code.');
+  });
 
   @override
   Widget build(BuildContext context) {
     final styles = context.textStyles;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          _codeSent
-              ? 'We sent a code to ${_email.text.trim()}. It may take a '
-                    'minute; check spam too.'
-              : 'Use the same email on every device to keep them in sync.',
-          textAlign: TextAlign.center,
-          style: styles.subheadline,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        if (!_codeSent)
-          _Field(
-            controller: _email,
-            hint: 'you@example.com',
-            keyboardType: TextInputType.emailAddress,
-            autofill: const [AutofillHints.email],
-            onSubmitted: (_) => _send(),
-          )
-        else
-          _Field(
-            controller: _code,
-            hint: '6-digit code',
-            keyboardType: TextInputType.number,
-            autofill: const [AutofillHints.oneTimeCode],
-            formatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
-            ],
-            onSubmitted: (_) => _verify(),
-          ),
-        if (_error case final error?) FieldError(error),
-        const SizedBox(height: AppSpacing.xl),
-        AppButton(
-          label: _codeSent ? 'Verify' : 'Send code',
-          expanded: true,
-          loading: _busy,
-          onPressed: _codeSent ? _verify : _send,
-        ),
-        if (_codeSent) ...[
-          const SizedBox(height: AppSpacing.sm),
+    final colors = context.colors;
+    final (intro, action) = switch (_step) {
+      _Step.signIn => (
+        'Sign in to back up your data and keep your devices in sync.',
+        'Sign in',
+      ),
+      _Step.signUp => (
+        'Create an account to back up your data and keep your devices in '
+            'sync.',
+        'Create account',
+      ),
+      _Step.confirm => (
+        'Enter the 6-digit code we sent to $_emailText to confirm your email.',
+        'Confirm',
+      ),
+      _Step.forgot => (
+        'Enter your email and we will send you a code to reset your password.',
+        'Send code',
+      ),
+      _Step.reset => (
+        'Enter the code we sent to $_emailText and choose a new password.',
+        'Reset password',
+      ),
+    };
+    final askEmail =
+        _step == _Step.signIn || _step == _Step.signUp || _step == _Step.forgot;
+    final askPassword =
+        _step == _Step.signIn || _step == _Step.signUp || _step == _Step.reset;
+    final askCode = _step == _Step.confirm || _step == _Step.reset;
+    final newPassword = _step != _Step.signIn;
+
+    return AutofillGroup(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(intro, textAlign: TextAlign.center, style: styles.subheadline),
+          if (_notice case final notice?) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              notice,
+              textAlign: TextAlign.center,
+              style: styles.footnote.copyWith(color: colors.accent),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          if (askEmail) ...[
+            _Field(
+              key: const ValueKey('email'),
+              controller: _email,
+              hint: 'Email',
+              keyboardType: TextInputType.emailAddress,
+              autofill: const [AutofillHints.email],
+              action: TextInputAction.next,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (askCode) ...[
+            _Field(
+              key: const ValueKey('code'),
+              controller: _code,
+              hint: '6-digit code',
+              keyboardType: TextInputType.number,
+              autofill: const [AutofillHints.oneTimeCode],
+              formatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(10),
+              ],
+              action: askPassword ? TextInputAction.next : TextInputAction.done,
+              onSubmitted: askPassword ? null : (_) => _submit(),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (askPassword)
+            _Field(
+              key: ValueKey(newPassword ? 'new-password' : 'password'),
+              controller: _password,
+              hint: newPassword ? 'New password (8+ characters)' : 'Password',
+              keyboardType: TextInputType.visiblePassword,
+              autofill: [
+                if (newPassword)
+                  AutofillHints.newPassword
+                else
+                  AutofillHints.password,
+              ],
+              obscure: !_showPassword,
+              action: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              trailing: IconButton(
+                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                icon: Icon(
+                  _showPassword ? AppIcons.hideAmounts : AppIcons.showAmounts,
+                  size: 20,
+                  color: colors.labelSecondary,
+                ),
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+              ),
+            ),
+          if (_error case final error?) FieldError(error),
+          const SizedBox(height: AppSpacing.xl),
           AppButton(
-            label: 'Use another email',
-            variant: AppButtonVariant.tonal,
+            label: action,
             expanded: true,
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _codeSent = false;
-                    _code.clear();
-                    _error = null;
-                  }),
+            loading: _busy,
+            onPressed: _busy ? null : _submit,
           ),
+          const SizedBox(height: AppSpacing.sm),
+          ...switch (_step) {
+            _Step.signIn => [
+              _Link('Forgot password?', () => _go(_Step.forgot)),
+              _Link('New here? Create an account', () => _go(_Step.signUp)),
+            ],
+            _Step.signUp => [
+              _Link(
+                'Already have an account? Sign in',
+                () => _go(_Step.signIn),
+              ),
+            ],
+            _Step.confirm || _Step.reset => [
+              _Link('Send a new code', _busy ? null : _resend),
+              _Link('Back to sign in', () => _go(_Step.signIn)),
+            ],
+            _Step.forgot => [_Link('Back to sign in', () => _go(_Step.signIn))],
+          },
         ],
-      ],
+      ),
     );
   }
+}
+
+class _Link extends StatelessWidget {
+  const _Link(this.label, this.onTap);
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        // A comfortable touch target around a short text.
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: context.textStyles.subheadline.copyWith(
+            color: context.colors.accent,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Field extends StatelessWidget {
@@ -346,16 +526,23 @@ class _Field extends StatelessWidget {
     required this.hint,
     required this.keyboardType,
     required this.autofill,
-    required this.onSubmitted,
+    required this.action,
+    this.onSubmitted,
     this.formatters = const [],
+    this.obscure = false,
+    this.trailing,
+    super.key,
   });
 
   final TextEditingController controller;
   final String hint;
   final TextInputType keyboardType;
   final List<String> autofill;
-  final ValueChanged<String> onSubmitted;
+  final TextInputAction action;
+  final ValueChanged<String>? onSubmitted;
   final List<TextInputFormatter> formatters;
+  final bool obscure;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -369,16 +556,20 @@ class _Field extends StatelessWidget {
       ),
       child: TextField(
         controller: controller,
-        autofocus: true,
         keyboardType: keyboardType,
         autofillHints: autofill,
         inputFormatters: formatters,
+        textInputAction: action,
         onSubmitted: onSubmitted,
+        obscureText: obscure,
+        autocorrect: false,
+        enableSuggestions: !obscure,
         style: styles.body,
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: styles.body.copyWith(color: colors.labelSecondary),
           border: InputBorder.none,
+          suffixIcon: trailing,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.lg,
