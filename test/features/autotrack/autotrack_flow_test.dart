@@ -1,8 +1,8 @@
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
-import 'package:expense_tracker/features/autotrack/domain/autotrack.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/features/autotrack/domain/autotrack.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:flutter_test/flutter_test.dart';
