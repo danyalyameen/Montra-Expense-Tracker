@@ -151,6 +151,7 @@ class _AppState extends State<App> {
             create: (_) => ProCubit(
               subscriptions: widget.subscriptions,
               analytics: widget.analytics,
+              accountId: () => widget.cloud.auth.currentUser?.id,
             ),
           ),
           BlocProvider(

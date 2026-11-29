@@ -75,14 +75,37 @@ final class ProState extends Equatable {
 /// are ignored, and the store itself refuses a second purchase of an
 /// active subscription.
 class ProCubit extends Cubit<ProState> {
-  ProCubit({required this._subscriptions, required this._analytics})
-    : super(ProState(isPro: _subscriptions.isPro)) {
+  ProCubit({
+    required this._subscriptions,
+    required this._analytics,
+    String? Function()? accountId,
+  }) : _accountId = accountId ?? (() => null),
+       super(ProState(isPro: _subscriptions.isPro)) {
     _sub = _subscriptions.proChanges.listen(
       (pro) => emit(state.copyWith(isPro: pro)),
     );
   }
 
   final Subscriptions _subscriptions;
+
+  /// The signed-in cloud account, if any: purchases must belong to it.
+  final String? Function() _accountId;
+
+  /// Makes sure the store charges and credits the signed-in account, not
+  /// one that was signed in before. False if that cannot be confirmed.
+  Future<bool> _bindAccount() async {
+    final id = _accountId();
+    if (id == null) return true;
+    try {
+      await _subscriptions.logIn(id);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  static const String _offline =
+      'Could not reach the store. Check your connection and try again.';
   final Analytics _analytics;
   late final StreamSubscription<bool> _sub;
 
@@ -114,6 +137,12 @@ class ProCubit extends Cubit<ProState> {
         properties: {'plan': plan.name},
       ),
     );
+    if (!await _bindAccount()) {
+      if (!isClosed) {
+        emit(state.copyWith(purchasing: false, message: () => _offline));
+      }
+      return false;
+    }
     final outcome = await _subscriptions.buy(plan);
     if (isClosed) return false;
     final (event, message) = switch (outcome) {
@@ -140,6 +169,12 @@ class ProCubit extends Cubit<ProState> {
     if (state.busy) return;
     emit(state.copyWith(restoring: true, message: () => null));
     unawaited(_analytics.track(AnalyticsEvent.restoreStarted));
+    if (!await _bindAccount()) {
+      if (!isClosed) {
+        emit(state.copyWith(restoring: false, message: () => _offline));
+      }
+      return;
+    }
     final pro = await _subscriptions.restore();
     if (isClosed) return;
     if (pro) unawaited(_analytics.track(AnalyticsEvent.restoreCompleted));

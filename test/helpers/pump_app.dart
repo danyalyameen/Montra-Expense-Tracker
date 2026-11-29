@@ -326,8 +326,14 @@ class FakeSubscriptions implements Subscriptions {
     return pro;
   }
 
+  /// Set to make logIn fail (offline).
+  Object? logInError;
+
   @override
-  Future<void> logIn(String userId) async => loggedIn.add(userId);
+  Future<void> logIn(String userId) async {
+    if (logInError case final error?) throw error;
+    loggedIn.add(userId);
+  }
 
   @override
   Future<void> logOut() async {}
