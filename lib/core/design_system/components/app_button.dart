@@ -15,6 +15,7 @@ class AppButton extends StatelessWidget {
     this.expanded = false,
     this.loading = false,
     this.color,
+    this.compact = false,
     super.key,
   });
 
@@ -32,6 +33,10 @@ class AppButton extends StatelessWidget {
   /// Overrides the accent color, e.g. red for an expense.
   final Color? color;
 
+  /// A small pill for actions inside a card (Skip, Mark paid), so the card's
+  /// content stays the focus. Full-size buttons are for screens and sheets.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -43,22 +48,34 @@ class AppButton extends StatelessWidget {
       ),
       AppButtonVariant.tonal => (base.withValues(alpha: 0.12), base),
     };
-    final textStyle = context.textStyles.headline.copyWith(color: foreground);
+    final styles = context.textStyles;
+    final textStyle = compact
+        ? styles.subheadline.copyWith(
+            color: foreground,
+            fontWeight: FontWeight.w600,
+          )
+        : styles.headline.copyWith(color: foreground);
 
     return PressableScale(
       onPressed: loading ? null : onPressed,
       semanticLabel: label,
       child: Container(
         width: expanded ? double.infinity : null,
-        constraints: const BoxConstraints(minHeight: 54),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xl,
-          vertical: AppSpacing.md,
-        ),
+        // 40 keeps a comfortable touch target while looking small.
+        constraints: BoxConstraints(minHeight: compact ? 40 : 54),
+        padding: compact
+            ? const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              )
+            : const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl,
+                vertical: AppSpacing.md,
+              ),
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          boxShadow: variant == AppButtonVariant.filled
+          boxShadow: variant == AppButtonVariant.filled && !compact
               ? [
                   BoxShadow(
                     color: base.withValues(alpha: 0.3),
@@ -74,8 +91,8 @@ class AppButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 20, color: foreground),
-              const SizedBox(width: AppSpacing.sm),
+              Icon(icon, size: compact ? 16 : 20, color: foreground),
+              SizedBox(width: compact ? AppSpacing.xs + 2 : AppSpacing.sm),
             ],
             Flexible(
               child: Text(

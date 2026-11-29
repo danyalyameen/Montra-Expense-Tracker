@@ -346,29 +346,28 @@ class _TrialCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Row(
+          // Wraps rather than overflows with large text.
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Cancel trial',
-                  icon: AppIcons.cancel,
-                  variant: AppButtonVariant.tonal,
-                  expanded: true,
-                  onPressed: () async {
-                    await context.read<LedgerCubit>().cancelRecurring(rule);
-                    unawaited(AppHaptics.success());
-                  },
-                ),
+              AppButton(
+                label: 'Edit',
+                variant: AppButtonVariant.tonal,
+                compact: true,
+                onPressed: () => showRecurringForm(context, existing: rule),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: AppButton(
-                  label: 'Edit',
-                  icon: AppIcons.edit,
-                  variant: AppButtonVariant.tonal,
-                  expanded: true,
-                  onPressed: () => showRecurringForm(context, existing: rule),
-                ),
+              AppButton(
+                label: 'Cancel trial',
+                icon: AppIcons.cancel,
+                variant: AppButtonVariant.tonal,
+                color: colors.expense,
+                compact: true,
+                onPressed: () async {
+                  await context.read<LedgerCubit>().cancelRecurring(rule);
+                  unawaited(AppHaptics.success());
+                },
               ),
             ],
           ),
@@ -421,28 +420,26 @@ class _DueCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Row(
+          // Wraps rather than overflows with large text.
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Skip',
-                  icon: AppIcons.skip,
-                  variant: AppButtonVariant.tonal,
-                  expanded: true,
-                  onPressed: () => cubit.skipRecurring(rule),
-                ),
+              AppButton(
+                label: 'Skip',
+                variant: AppButtonVariant.tonal,
+                compact: true,
+                onPressed: () => cubit.skipRecurring(rule),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: AppButton(
-                  label: 'Mark paid',
-                  icon: AppIcons.paid,
-                  expanded: true,
-                  onPressed: () async {
-                    await cubit.markRecurringPaid(rule, paidAt: DateTime.now());
-                    unawaited(AppHaptics.success());
-                  },
-                ),
+              AppButton(
+                label: 'Mark paid',
+                icon: AppIcons.check,
+                compact: true,
+                onPressed: () async {
+                  await cubit.markRecurringPaid(rule, paidAt: DateTime.now());
+                  unawaited(AppHaptics.success());
+                },
               ),
             ],
           ),
