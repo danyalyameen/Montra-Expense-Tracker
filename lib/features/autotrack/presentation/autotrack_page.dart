@@ -209,6 +209,10 @@ class _AutoTrackPageState extends State<AutoTrackPage>
           ),
           const SizedBox(height: AppSpacing.xxl),
         ],
+        if (state.hasAccess) ...[
+          const _Tips(),
+          const SizedBox(height: AppSpacing.xxl),
+        ],
         if (state.links.isNotEmpty)
           GroupedSection(
             header: 'Linked apps',
@@ -383,6 +387,54 @@ class _AppPickerState extends State<_AppPicker> {
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What makes tracking reliable, in the bank app and on the phone.
+class _Tips extends StatelessWidget {
+  const _Tips();
+
+  @override
+  Widget build(BuildContext context) {
+    final styles = context.textStyles;
+    final colors = context.colors;
+    Widget tip(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(AppIcons.info, size: 16, color: colors.labelSecondary),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              text,
+              style: styles.footnote.copyWith(color: colors.labelSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        tip(
+          'In your bank app, turn on notifications for every payment, '
+          'incoming money and direct debit, with the amount shown.',
+        ),
+        tip(
+          'If the bank app is locked by your phone or kept in Private '
+          'space, its notifications reach Tilly only after you unlock it. '
+          'They are still recorded at the time they happened.',
+        ),
+        tip(
+          'Banks that do not notify for subscriptions or salary: add them '
+          'under Plan → Recurring and Tilly records them on the day.',
         ),
       ],
     );
