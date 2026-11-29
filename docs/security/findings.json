@@ -1,0 +1,516 @@
+[
+  {
+    "verdict": "confirmed",
+    "fingerprint": "account/delete-ignores-r2-failure",
+    "title": "Account deletion succeeded even when photos were not deleted",
+    "description": "delete-account ignored R2 list/delete errors and deleted the login, leaving receipt photos orphaned with no way for the user to delete them.",
+    "root_cause": "deleteReceipts() swallowed failures and the handler continued to deleteUser.",
+    "intended_behavior": "If photos cannot be deleted, the account is kept and the call fails so the user can retry.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "supabase/functions/delete-account/index.ts",
+        "line": 13,
+        "scope": "handler",
+        "description": "deleteReceipts called."
+      },
+      {
+        "kind": "sink",
+        "file": "supabase/functions/delete-account/index.ts",
+        "line": 14,
+        "scope": "handler",
+        "description": "deleteUser runs regardless."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "supabase/functions/_shared/r2.ts",
+        "line": 38,
+        "description": "Errors not thrown."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "third_party_dependency",
+        "description": "R2 temporarily fails."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "The account owner (privacy impact).",
+      "payloads": [
+        "POST /delete-account while R2 returns 500"
+      ],
+      "instructions": [
+        "Run supabase/tests/receipts.test.ts deleteReceiptsWith cases."
+      ],
+      "observed_result": "After the fix the helper throws and the function returns 500 without deleting the user."
+    },
+    "remediation": {
+      "strategy": "Throw on any list/delete failure; return 500 and keep the user; sweep again after deleteUser."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Needs an R2 outage at deletion time."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "Photos retained after a GDPR deletion request."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Reproduced with local Node tests."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "pro/purchase-bound-to-previous-account",
+    "title": "Purchase credited to a previously signed-in account",
+    "description": "The paywall started a purchase without first binding RevenueCat to the currently signed-in Supabase account, so on a shared phone the charge could be credited to the previous account.",
+    "root_cause": "ProCubit.buy()/restore() did not call Purchases.logIn(currentUserId) before purchasing.",
+    "intended_behavior": "Every purchase and restore is bound to the signed-in account, or aborts if binding fails.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "lib/features/pro/presentation/pro_cubit.dart",
+        "line": 107,
+        "scope": "ProCubit.buy",
+        "description": "User taps Buy."
+      },
+      {
+        "kind": "sink",
+        "file": "lib/features/pro/presentation/pro_cubit.dart",
+        "line": 107,
+        "scope": "ProCubit.buy",
+        "description": "Subscriptions.buy called with whatever identity RevenueCat held."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "lib/features/pro/presentation/pro_cubit.dart",
+        "line": 107,
+        "description": "No logIn before buy."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "data_state",
+        "description": "A different account was signed in earlier on the same phone."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Second user of a shared phone.",
+      "payloads": [
+        "sign in A, sign out, sign in B, buy"
+      ],
+      "instructions": [
+        "Run test/features/pro/pro_account_binding_test.dart."
+      ],
+      "observed_result": "After the fix logIn(B) is called before buy, and buy aborts when logIn fails."
+    },
+    "remediation": {
+      "strategy": "Call _subscriptions.logIn(accountId) before buy/restore and abort on failure."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "Shared phones are uncommon but real."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Payment credited to the wrong user."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Widget/unit test reproduces the sequence."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "pro/restore-behavior-setting",
+    "title": "RevenueCat restore behaviour must be Transfer",
+    "description": "Server logic assumes a restore moves the purchase to the new account (TRANSFER). If the project is set to keep aliases, one purchase may serve several accounts.",
+    "claimed_root_cause": "Project-level restore behaviour is a dashboard setting not visible in source.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "supabase/functions/_shared/revenuecat.ts",
+        "line": 84,
+        "scope": "handleWebhook",
+        "description": "TRANSFER events re-read both accounts."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "supabase/functions/_shared/revenuecat.ts",
+        "line": 41,
+        "description": "Only TRANSFER moves entitlements between ids."
+      }
+    ],
+    "blockers": [
+      "RevenueCat dashboard setting is not in the repository."
+    ],
+    "validation_plan": {
+      "deployment": "Owner: RevenueCat → Project settings → Restore behavior = 'Transfer to new App User ID'."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "pro/sandbox-flag-on-live-project",
+    "title": "ALLOW_SANDBOX_PURCHASES on the live project",
+    "description": "If ALLOW_SANDBOX_PURCHASES=true remains set on the production Supabase project after testing, free test purchases grant Pro.",
+    "claimed_root_cause": "The flag lives in Edge Function secrets, not in source.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "supabase/functions/_shared/entitlement_sync.ts",
+        "line": 6,
+        "scope": "allowSandbox",
+        "description": "Reads ALLOW_SANDBOX_PURCHASES."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "supabase/functions/_shared/entitlement_sync.ts",
+        "line": 6,
+        "description": "Env flag gates sandbox Pro."
+      }
+    ],
+    "blockers": [
+      "Secret values are not readable from the session."
+    ],
+    "validation_plan": {
+      "deployment": "Owner: Supabase → Edge Functions → Secrets: confirm ALLOW_SANDBOX_PURCHASES is absent before launch."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "pro/sandbox-purchase-grants-pro",
+    "title": "Free test purchases unlock server-side Pro",
+    "description": "Webhook events and the REST re-read did not distinguish sandbox (license tester / RevenueCat Test Store) purchases from paid ones, so a free test purchase granted cloud-sync Pro on the production project.",
+    "root_cause": "proStatus() and handleWebhook() never checked is_sandbox / environment before writing an entitlement.",
+    "intended_behavior": "Only PRODUCTION purchases (is_sandbox === false) grant Pro unless ALLOW_SANDBOX_PURCHASES=true is set for testing.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "supabase/functions/_shared/revenuecat.ts",
+        "line": 84,
+        "scope": "handleWebhook",
+        "description": "RevenueCat POSTs an event with environment SANDBOX."
+      },
+      {
+        "kind": "sink",
+        "file": "supabase/functions/_shared/entitlement.ts",
+        "line": 35,
+        "scope": "proStatus",
+        "description": "Entitlement written without checking is_sandbox."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "supabase/functions/_shared/entitlement.ts",
+        "line": 35,
+        "description": "No sandbox check before computing pro_until."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "user_interaction",
+        "description": "User makes a Test Store or license-tester purchase."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Any user who can make a free sandbox purchase.",
+      "payloads": [
+        "{\"event\":{\"type\":\"INITIAL_PURCHASE\",\"environment\":\"SANDBOX\",...}}"
+      ],
+      "instructions": [
+        "Call handleWebhook with a SANDBOX event and allowSandbox unset (supabase/tests/revenuecat.test.ts).",
+        "Call proStatus with a subscriber whose subscription has is_sandbox true (supabase/tests/entitlement.test.ts)."
+      ],
+      "observed_result": "Before the fix both returned/applied Pro; after the fix the event returns {ignored:'sandbox'} and proStatus returns proUntil null."
+    },
+    "remediation": {
+      "strategy": "Fail closed: require is_sandbox === false and environment === PRODUCTION; gate test purchases behind ALLOW_SANDBOX_PURCHASES."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Test Store purchases are one tap away in debug builds."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Paid Pro features (cloud storage) obtained for free."
+      },
+      "overall_severity": "high"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Reproduced with local Node tests; fix covered by tests."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "pro/webhook-alias-spreading",
+    "title": "Webhook spread Pro across all RevenueCat aliases",
+    "description": "The webhook granted the event's entitlement to app_user_id, original_app_user_id and every alias, so a purchase made on one account could unlock Pro for another account that shared an alias history.",
+    "root_cause": "toUpdate() built userIds from aliases and trusted the event's expiration fields.",
+    "intended_behavior": "Only the purchasing account (or transfer from/to accounts) is updated, and Pro is re-read from RevenueCat's REST API rather than trusted from the event.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "supabase/functions/_shared/revenuecat.ts",
+        "line": 84,
+        "scope": "handleWebhook",
+        "description": "Signed RevenueCat event arrives."
+      },
+      {
+        "kind": "propagation",
+        "file": "supabase/functions/_shared/revenuecat.ts",
+        "line": 41,
+        "scope": "toUpdate",
+        "description": "userIds include original_app_user_id and aliases."
+      },
+      {
+        "kind": "sink",
+        "file": "supabase/functions/revenuecat-webhook/index.ts",
+        "line": 20,
+        "scope": "apply_revenuecat_event",
+        "description": "Entitlement written for every id."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "supabase/functions/_shared/revenuecat.ts",
+        "line": 41,
+        "description": "Alias list merged into target ids."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "data_state",
+        "description": "Two Tilly accounts were aliased on one device (sign-in switch)."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "A second Tilly account on a shared phone.",
+      "payloads": [
+        "{\"event\":{\"app_user_id\":\"<A>\",\"aliases\":[\"<B>\"],...}}"
+      ],
+      "instructions": [
+        "Run handleWebhook with an event listing an alias UUID and inspect applied userIds."
+      ],
+      "observed_result": "Before the fix both UUIDs received Pro; after the fix only app_user_id is synced, from RevenueCat's current answer."
+    },
+    "remediation": {
+      "strategy": "Use only app_user_id (or transferred_from/to) and re-read each id via GET /v1/subscribers."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "Requires account switching on one device."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Pro granted to an account that never paid."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Reproduced with local Node tests."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "receipts/r2-signed-length-enforcement",
+    "title": "Does R2 enforce the signed content-length?",
+    "description": "The upload URL signs content-length, but whether Cloudflare R2 rejects a body of a different length was not observed.",
+    "claimed_root_cause": "If R2 does not enforce signed content-length, the 10 MB cap could be bypassed with a valid URL.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "supabase/functions/_shared/r2.ts",
+        "line": 32,
+        "scope": "presign",
+        "description": "content-length is in the signed headers."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "supabase/functions/_shared/r2.ts",
+        "line": 32,
+        "description": "allHeaders signing."
+      }
+    ],
+    "blockers": [
+      "R2's behaviour cannot be observed without a live bucket."
+    ],
+    "validation_plan": {
+      "deployment": "Owner: get an upload URL for a 1 KB receipt in a test account, then PUT 2 KB to it; expect 403 SignatureDoesNotMatch."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "receipts/unbounded-upload",
+    "title": "Receipt upload links allowed any size and any object",
+    "description": "receipt-url presigned a PUT for any key under the user's folder with no size limit or transaction check, letting a Pro user store unlimited data in R2.",
+    "root_cause": "presign() did not sign content-length/content-type and the function did not check the transaction exists.",
+    "intended_behavior": "Uploads are at most 10 MB, signed for the exact size and type, valid 120 s, and only for an existing synced transaction.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "supabase/functions/receipt-url/index.ts",
+        "line": 7,
+        "scope": "Deno.serve",
+        "description": "Pro user asks for a put URL."
+      },
+      {
+        "kind": "sink",
+        "file": "supabase/functions/_shared/r2.ts",
+        "line": 32,
+        "scope": "presign",
+        "description": "URL signed without length or type."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "supabase/functions/receipt-url/index.ts",
+        "line": 33,
+        "description": "No size or transaction check."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "Signed-in Pro user."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "A Pro user with a modified client.",
+      "payloads": [
+        "{\"op\":\"put\",\"transactionId\":\"<random uuid>\"}"
+      ],
+      "instructions": [
+        "Run supabase/tests/receipts.test.ts."
+      ],
+      "observed_result": "After the fix requests without receiptSize, above 10 MB, or for unknown transactions are rejected."
+    },
+    "remediation": {
+      "strategy": "Require receiptSize ≤ MAX_RECEIPT_BYTES and an existing row; sign content-length and content-type."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "Needs a modified client and Pro."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "Storage cost abuse; no other user's data."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Reproduced with local Node tests."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "sync/cross-account-local-data",
+    "title": "Another account's local data uploaded on sign-in",
+    "description": "Signing in with account B on a phone that still held account A's synced ledger uploaded A's data into B's cloud.",
+    "root_cause": "SyncCubit.signIn() synced the local ledger without checking which account last owned it.",
+    "intended_behavior": "Local data owned by another account is never uploaded without the user explicitly choosing Start fresh or Add this phone's data.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "lib/features/sync/presentation/sync_cubit.dart",
+        "line": 184,
+        "scope": "SyncCubit.signIn",
+        "description": "User B signs in."
+      },
+      {
+        "kind": "sink",
+        "file": "lib/features/sync/presentation/sync_cubit.dart",
+        "line": 142,
+        "scope": "SyncCubit._sync",
+        "description": "Local change log of A pushed to B."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "lib/features/sync/presentation/sync_cubit.dart",
+        "line": 184,
+        "description": "No owner check."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "data_state",
+        "description": "Phone previously synced with another account."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Second user of a shared phone.",
+      "payloads": [
+        "sign in A, sync, sign out, sign in B"
+      ],
+      "instructions": [
+        "Run test/features/sync tests with FakeCloudAuth two accounts."
+      ],
+      "observed_result": "After the fix state.otherAccountData is true and sync is blocked until the user chooses."
+    },
+    "remediation": {
+      "strategy": "Record syncOwner after each sync and require an explicit choice when it differs."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "Shared phones are uncommon."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Financial data disclosed to another account."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Reproduced with widget tests."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "sync/unbounded-record-count",
+    "title": "No per-user cap on synced record count",
+    "description": "Each sync record is capped at 64 KB but the number of records per Pro user is unbounded.",
+    "claimed_root_cause": "A modified client could insert many records and inflate database storage.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "supabase/migrations/20261129000004_sync_record_size.sql",
+        "line": 1,
+        "scope": "sync_records check",
+        "description": "Size cap only, no count cap."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261129000004_sync_record_size.sql",
+        "line": 1,
+        "description": "64 KB per row."
+      }
+    ],
+    "blockers": [
+      "Whether this matters depends on plan limits and abuse monitoring, an owner decision."
+    ],
+    "validation_plan": {
+      "local": "Insert 100k rows as one Pro user in the local SQL harness and measure size; decide on a quota trigger."
+    }
+  }
+]
