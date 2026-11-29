@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Confirm your email</title>
+</head>
+<body style="margin:0;padding:0;background-color:#EEF4F2;-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#EEF4F2;">Your Tilly confirmation code is inside. It expires in 1 hour.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#EEF4F2;">
+<tr><td align="center" style="padding:40px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+
+<!-- Brand -->
+<tr><td align="center" style="padding-bottom:24px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="width:40px;height:40px;background-color:#0B8574;border-radius:12px;text-align:center;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;font-weight:800;color:#FFFFFF;line-height:40px;">T</td>
+<td style="padding-left:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;font-weight:800;color:#0E1A18;letter-spacing:-0.3px;">Tilly</td>
+</tr></table>
+</td></tr>
+
+<!-- Card -->
+<tr><td style="background-color:#FFFFFF;border-radius:20px;border:1px solid #DCE7E4;padding:40px 36px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" style="padding-bottom:20px;">
+<div style="width:56px;height:56px;border-radius:28px;background-color:#E3F2EF;text-align:center;line-height:56px;font-size:26px;">&#9993;&#65039;</div>
+</td></tr>
+<tr><td align="center" style="font-size:24px;line-height:32px;font-weight:700;color:#0E1A18;padding-bottom:12px;">Confirm your email</td></tr>
+<tr><td align="center" style="font-size:16px;line-height:24px;color:#4A5B57;padding-bottom:28px;">Welcome to Tilly! Enter this code in the app to confirm your email and finish creating your account.</td></tr>
+
+<!-- Code -->
+<tr><td align="center" style="padding-bottom:12px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="background-color:#F3F8F7;border:1px solid #CFE3DE;border-radius:14px;padding:18px 18px 18px 28px;font-family:'SF Mono',SFMono-Regular,Menlo,Consolas,'Courier New',monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:10px;color:#0B8574;">{{ .Token }}</td>
+</tr></table>
+</td></tr>
+<tr><td align="center" style="font-size:13px;line-height:20px;color:#7A8A86;padding-bottom:28px;">This code expires in 1 hour and can be used once.</td></tr>
+
+<tr><td style="border-top:1px solid #E6EEEC;padding-top:24px;font-size:14px;line-height:22px;color:#4A5B57;"><strong style="color:#0E1A18;">Didn’t sign up?</strong> You can safely ignore this email. No account will be created without this code. Never share it with anyone, Tilly will never ask you for it.</td></tr>
+</table>
+</td></tr>
+
+<!-- Footer -->
+<tr><td align="center" style="padding:28px 12px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:19px;color:#7A8A86;">
+This email was sent to {{ .Email }} because of a request in the Tilly app.<br>
+Need help? <a href="mailto:support@devnestlab.com" style="color:#0B8574;text-decoration:none;font-weight:600;">support@devnestlab.com</a>
+&nbsp;·&nbsp; <a href="https://devnestlab.com/tilly/privacy" style="color:#0B8574;text-decoration:none;font-weight:600;">Privacy Policy</a><br><br>
+© DevNest Lab LLC
+</td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

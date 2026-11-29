@@ -43,25 +43,16 @@ ships inside the app.
 3. **Authentication → Sign In / Providers → Email**: enabled, **Confirm
    email** on, minimum password length **8**.
 4. **Authentication → Emails → Templates**: the app has no web links, so
-   the emails must show a 6-digit code (`{{ .Token }}`):
+   the emails show a 6-digit code. Paste the branded templates from
+   `supabase/templates/`:
 
-   - **Confirm signup**:
+   | Template | Subject | Body |
+   |---|---|---|
+   | Confirm signup | `Confirm your Tilly account` | `supabase/templates/confirm-signup.html` |
+   | Reset Password | `Reset your Tilly password` | `supabase/templates/reset-password.html` |
 
-     ```html
-     <h2>Confirm your email</h2>
-     <p>Enter this code in Tilly to finish creating your account:</p>
-     <p style="font-size:28px;font-weight:700;letter-spacing:4px">{{ .Token }}</p>
-     <p>If you did not create a Tilly account, you can ignore this email.</p>
-     ```
-
-   - **Reset Password**:
-
-     ```html
-     <h2>Reset your password</h2>
-     <p>Enter this code in Tilly, then choose a new password:</p>
-     <p style="font-size:28px;font-weight:700;letter-spacing:4px">{{ .Token }}</p>
-     <p>If you did not ask to reset your password, you can ignore this email.</p>
-     ```
+   They say the code expires in 1 hour, which is Supabase's default
+   (Sign In / Providers → Email → Email OTP Expiration: 3600).
 
 5. **Authentication → Emails → SMTP Settings**: set up your own SMTP
    (Resend, Postmark, Amazon SES...). Supabase's built-in sender is only
