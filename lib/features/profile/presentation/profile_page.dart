@@ -13,6 +13,7 @@ import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/security/app_lock_cubit.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
 import 'package:expense_tracker/features/backup/presentation/backup_actions.dart';
 import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -166,6 +167,19 @@ class ProfilePage extends StatelessWidget {
               showChevron: true,
               onTap: () => context.push(AppRoutes.categories),
             ),
+            if (context.select<AutoTrackCubit, bool>((c) => c.state.supported))
+              BlocBuilder<AutoTrackCubit, AutoTrackState>(
+                builder: (context, state) => GroupedRow(
+                  icon: AppIcons.sync,
+                  title: 'Automatic tracking',
+                  subtitle: state.active
+                      ? '${state.links.length} bank '
+                            '${state.links.length == 1 ? 'app' : 'apps'} linked'
+                      : 'Record payments from your bank app on their own',
+                  showChevron: true,
+                  onTap: () => context.push(AppRoutes.autoTrack),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: AppSpacing.xxl),

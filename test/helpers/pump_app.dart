@@ -18,6 +18,7 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
+import 'package:expense_tracker/features/autotrack/data/autotrack_platform.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -93,6 +94,7 @@ extension PumpApp on WidgetTester {
     Analytics analytics = const NoAnalytics(),
     Subscriptions? subscriptions,
     CloudServices cloud = const CloudServices.none(),
+    AutoTrackPlatform autoTrack = const UnsupportedAutoTrack(),
 
     /// Shows the first-launch analytics question; otherwise it counts as
     /// already answered (Deny) so it does not cover the screen under test.
@@ -125,6 +127,7 @@ extension PumpApp on WidgetTester {
         analytics: analytics,
         subscriptions: subscriptions ?? FakeSubscriptions(),
         cloud: cloud,
+        autoTrack: autoTrack,
       ),
     );
     if (settle) {

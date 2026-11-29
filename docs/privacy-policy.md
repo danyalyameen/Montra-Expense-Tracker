@@ -17,6 +17,15 @@ recurring payments, goals, debts, notes and receipt photos. It is stored
 in the app's private storage. We cannot see it. You can lock the app with
 your fingerprint, face or phone PIN.
 
+**Automatic tracking (Android, optional).** If you turn it on and grant
+notification access, Tilly reads notifications only from the bank and
+payment apps you link, to record the amount, payee and balance in your
+wallet. Notifications from every other app are ignored. This happens on
+your phone; notification text is never sent to us or anyone else, and it
+is deleted from the phone's queue as soon as the payment is recorded. You
+can unlink an app or remove notification access in Android settings at any
+time.
+
 Backups and CSV exports are files you create and send wherever you choose
 (Files, Drive, email). We never receive them.
 

@@ -83,6 +83,14 @@ notification permission asked only when reminders are turned on.
       deletion; a page that says "email [support email] from the account's
       address" is enough.
 
+- [ ] Automatic tracking uses a notification listener. Play has no
+      declaration form for it, but the in-app disclosure (Profile →
+      Automatic tracking → "How it works") must stay before the system
+      screen, and the store listing should mention the feature. Data read
+      by it stays on the phone, so it is not "collected" in Data safety.
+- [ ] Test it on a real phone with the bank apps you use (Monzo, Revolut,
+      etc.): each bank words its notifications differently.
+
 ## Data safety answers
 
 Data collected or shared, as Play defines it (data that only stays on the

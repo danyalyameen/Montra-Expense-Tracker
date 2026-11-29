@@ -11,6 +11,8 @@ import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
 import 'package:expense_tracker/features/home/domain/safe_to_spend.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -54,6 +56,7 @@ class HomePage extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         _BalanceBlock(ready: ledger.ready, balance: ledger.balance(currency)),
         const SizedBox(height: AppSpacing.xxl),
+        const _ReviewBanner(),
         _IncomeExpenseCards(totals: ledger.totalsForMonth(today, currency)),
         _SafeToSpendCard(
           safe: ledger.ready
@@ -450,6 +453,49 @@ class _UpcomingPayments extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "3 payments need a category": payments Tilly recorded from a linked bank
+/// app on its own. Hidden when there is nothing to review.
+class _ReviewBanner extends StatelessWidget {
+  const _ReviewBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final count = context.select<AutoTrackCubit, int>(
+      (c) => c.state.review.length,
+    );
+    if (count == 0) return const SizedBox.shrink();
+    final colors = context.colors;
+    final styles = context.textStyles;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+      child: PressableScale(
+        onPressed: () => context.push(AutoTrackPage.reviewRoute),
+        child: GlassSurface(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Icon(AppIcons.sync, color: colors.accent, size: 22),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  count == 1
+                      ? '1 new payment from your bank needs a category'
+                      : '$count new payments from your bank need a category',
+                  style: styles.callout.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Icon(AppIcons.chevronRight, color: colors.labelSecondary),
+            ],
+          ),
+        ),
       ),
     );
   }

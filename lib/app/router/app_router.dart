@@ -1,3 +1,5 @@
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_review_page.dart';
 import 'package:expense_tracker/features/dev/presentation/component_gallery_page.dart';
 import 'package:expense_tracker/features/home/presentation/home_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
@@ -31,6 +33,7 @@ abstract final class AppRoutes {
   static const String currency = '/profile/currency';
   static const String categories = '/profile/categories';
   static const String componentGallery = '/profile/gallery';
+  static const String autoTrack = '/profile/autotrack';
 
   static String planSection(PlanningSection section) =>
       '/plan?section=${section.name}';
@@ -102,6 +105,10 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
                     builder: (context, state) => const CurrencyPickerPage(),
                   ),
                   GoRoute(
+                    path: 'autotrack',
+                    builder: (context, state) => const AutoTrackPage(),
+                  ),
+                  GoRoute(
                     path: 'gallery',
                     builder: (context, state) => const ComponentGalleryPage(),
                   ),
@@ -149,6 +156,10 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
             source: state.uri.queryParameters['from'] ?? 'profile',
           ),
         ),
+      ),
+      GoRoute(
+        path: AutoTrackPage.reviewRoute,
+        builder: (context, state) => const AutoTrackReviewPage(),
       ),
       GoRoute(
         path: AppRoutes.search,

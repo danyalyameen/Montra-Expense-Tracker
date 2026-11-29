@@ -1,6 +1,7 @@
 package com.devnestlab.tilly
 
 import android.content.Context
+import android.content.Intent
 import android.telephony.TelephonyManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -9,8 +10,13 @@ import java.util.Locale
 
 // A FragmentActivity so the fingerprint / face prompt (local_auth) can show.
 class MainActivity : FlutterFragmentActivity() {
+    private var autoTrack: AutoTrackChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        autoTrack = AutoTrackChannel(this, flutterEngine.dartExecutor.binaryMessenger).also {
+            it.launchRoute = intent?.getStringExtra(PaymentListenerService.EXTRA_ROUTE)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app/region")
             .setMethodCallHandler { call, result ->
                 if (call.method == "getRegionHints") {
@@ -19,6 +25,24 @@ class MainActivity : FlutterFragmentActivity() {
                     result.notImplemented()
                 }
             }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        autoTrack?.attach()
+    }
+
+    override fun onPause() {
+        autoTrack?.detach()
+        super.onPause()
+    }
+
+    // Tapping the "payment spotted" notification while the app is open.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(PaymentListenerService.EXTRA_ROUTE)?.let {
+            autoTrack?.openRoute(it)
+        }
     }
 
     /**

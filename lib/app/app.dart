@@ -16,6 +16,11 @@ import 'package:expense_tracker/core/security/app_lock_gate.dart';
 import 'package:expense_tracker/core/security/device_auth.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
+import 'package:expense_tracker/features/autotrack/data/autotrack_platform.dart';
+import 'package:expense_tracker/features/autotrack/data/autotrack_store.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_runner.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -51,6 +56,7 @@ class App extends StatefulWidget {
     this.subscriptions = const UnavailableSubscriptions(),
     this.cloud = const CloudServices.none(),
     this.showLogoIntro = false,
+    this.autoTrack = const UnsupportedAutoTrack(),
     super.key,
   });
 
@@ -66,6 +72,9 @@ class App extends StatefulWidget {
   final Analytics analytics;
   final Subscriptions subscriptions;
   final CloudServices cloud;
+
+  /// Reads linked bank apps' payment notifications (Android).
+  final AutoTrackPlatform autoTrack;
 
   /// The logo animation on a cold start (off in tests).
   final bool showLogoIntro;
@@ -185,6 +194,14 @@ class _AppState extends State<App> {
             ),
           ),
           BlocProvider(
+            lazy: false,
+            create: (_) => AutoTrackCubit(
+              platform: widget.autoTrack,
+              store: AutoTrackStore(widget.settings),
+              ledger: widget.ledgerRepository,
+            ),
+          ),
+          BlocProvider(
             lazy: false, // keeps scheduled reminders current from launch
             create: (context) => RemindersCubit(
               scheduler: widget.reminderScheduler,
@@ -204,26 +221,32 @@ class _AppState extends State<App> {
           ),
         ],
         child: RecurringAutoPost(
-          child: BlocBuilder<ThemeModeCubit, ThemeMode>(
-            builder: (context, themeMode) => MaterialApp.router(
-              title: Brand.appName,
-              debugShowCheckedModeBanner: false,
-              themeMode: themeMode,
-              theme: buildMaterialTheme(AppThemeData.light),
-              darkTheme: buildMaterialTheme(AppThemeData.dark),
-              routerConfig: _router,
-              builder: (context, child) => AppTheme(
-                data: AppThemeData.forBrightness(Theme.of(context).brightness),
-                // Respect the user's text size, but cap it so layouts stay
-                // usable.
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 2,
-                  // Locked first, then the one-time analytics question.
-                  child: TillyLogoIntro(
-                    enabled: widget.showLogoIntro,
-                    child: AppLockGate(
-                      child: AnalyticsConsentGate(
-                        child: child ?? const SizedBox.shrink(),
+          child: AutoTrackRunner(
+            onOpenReview: () =>
+                unawaited(_router.push(AutoTrackPage.reviewRoute)),
+            child: BlocBuilder<ThemeModeCubit, ThemeMode>(
+              builder: (context, themeMode) => MaterialApp.router(
+                title: Brand.appName,
+                debugShowCheckedModeBanner: false,
+                themeMode: themeMode,
+                theme: buildMaterialTheme(AppThemeData.light),
+                darkTheme: buildMaterialTheme(AppThemeData.dark),
+                routerConfig: _router,
+                builder: (context, child) => AppTheme(
+                  data: AppThemeData.forBrightness(
+                    Theme.of(context).brightness,
+                  ),
+                  // Respect the user's text size, but cap it so layouts stay
+                  // usable.
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 2,
+                    // Locked first, then the one-time analytics question.
+                    child: TillyLogoIntro(
+                      enabled: widget.showLogoIntro,
+                      child: AppLockGate(
+                        child: AnalyticsConsentGate(
+                          child: child ?? const SizedBox.shrink(),
+                        ),
                       ),
                     ),
                   ),
