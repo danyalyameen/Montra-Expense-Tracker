@@ -8,6 +8,22 @@ $49.99/year) adds secure cloud sync.
 > `lib/core/config/brand.dart`, `android/app/src/main/res/values/strings.xml`
 > and `ios/Runner/Info.plist`.
 
+## Features
+
+- Home dashboard: balance, monthly income and expense, upcoming payments,
+  recent transactions, privacy mode that masks every amount
+- Add, edit and delete income, expenses and transfers (with date), in the
+  original app's layout, behind a liquid add menu
+- Transactions by month with filter, sort and search across all months
+- Planning: monthly budgets, savings goals, recurring payments (auto-record
+  or mark paid), money lent and borrowed
+- Financial report: net cash flow and savings rate, six-month cash flow,
+  spending by category, spending pace against last month, end-of-month
+  forecast
+- Bill reminders: the evening before and the morning a bill is due
+- Wallets, 153 currencies picked from the SIM/region, light and dark
+- Export to CSV
+
 ## Stack
 
 | Concern | Choice |
@@ -16,7 +32,7 @@ $49.99/year) adds secure cloud sync.
 | State | `flutter_bloc` (Cubit by default, Bloc for event-heavy flows) |
 | Navigation | `go_router` with a stateful shell (one stack per tab) |
 | DI | `get_it` for app-wide singletons |
-| Local data (planned) | Drift / SQLite, the source of truth for all users |
+| Local data | Drift / SQLite, the source of truth for all users |
 | Cloud sync, Pro only (planned) | Supabase (Postgres with Row Level Security + Auth) |
 | File storage, Pro only (planned) | Cloudflare R2 via presigned URLs from a Supabase Edge Function |
 | Payments (planned) | Google Play Billing through RevenueCat |
@@ -87,9 +103,10 @@ debug signing, which Play rejects.
 ## Roadmap
 
 - [x] Phase 0: foundation (Flutter 3.50, architecture, lints, tests, CI)
-- [ ] Phase 1: glass design system and responsive components
-- [ ] Phase 2: local database (Drift) and repositories
-- [ ] Phase 3: rebuild all screens on Bloc/Cubit
+- [x] Phase 1: glass design system and responsive components
+- [x] Phase 2: local database (Drift) and repositories
+- [x] Phase 3: all screens on Bloc/Cubit, planning, reports, reminders,
+      search, edit, CSV export
 - [ ] Phase 4: Pro cloud sync (Supabase, R2)
 - [ ] Phase 5: payments (RevenueCat), paywall, entitlement webhooks
-- [ ] Phase 6: launch hardening (app lock, Sentry, PostHog, export, account deletion)
+- [ ] Phase 6: launch hardening (app lock, Sentry, PostHog, account deletion)
