@@ -243,16 +243,14 @@ class GoalCard extends StatelessWidget {
             Text(hint, style: styles.footnote),
             if (!reached) ...[
               const SizedBox(height: AppSpacing.md),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: AppButton(
-                  label: 'Add money',
-                  icon: AppIcons.add,
-                  variant: AppButtonVariant.tonal,
-                  color: color,
-                  compact: true,
-                  onPressed: () => _addMoney(context),
-                ),
+              AppButton(
+                label: 'Add money',
+                icon: AppIcons.add,
+                variant: AppButtonVariant.tonal,
+                color: color,
+                compact: true,
+                expanded: true,
+                onPressed: () => _addMoney(context),
               ),
             ],
           ],
