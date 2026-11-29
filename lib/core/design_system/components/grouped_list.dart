@@ -118,9 +118,16 @@ class GroupedRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[
+          if (trailing case final trailing?) ...[
             const SizedBox(width: AppSpacing.sm),
-            trailing!,
+            // Never wider than ~60% of the screen, so large text wraps
+            // instead of pushing the row off the screen.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.6,
+              ),
+              child: trailing,
+            ),
           ],
           if (showChevron) ...[
             const SizedBox(width: AppSpacing.xs),

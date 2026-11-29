@@ -64,16 +64,24 @@ class ReceiptField extends StatelessWidget {
         onPressed: () => _add(context),
         semanticLabel: 'Add receipt',
         child: Container(
-          height: 56,
+          // Grows with large text instead of cutting it off.
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
+          ),
           decoration: decoration,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(AppIcons.attachment, size: 20, color: colors.labelSecondary),
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                'Add receipt',
-                style: styles.body.copyWith(color: colors.labelSecondary),
+              Flexible(
+                child: Text(
+                  'Add receipt',
+                  textAlign: TextAlign.center,
+                  style: styles.body.copyWith(color: colors.labelSecondary),
+                ),
               ),
             ],
           ),

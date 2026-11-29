@@ -91,6 +91,31 @@ class TransactionRow extends StatelessWidget {
       ),
     };
 
+    final time = Text(
+      DateFormat.jm().format(t.occurredAt),
+      style: styles.caption,
+    );
+    final details = <Widget>[
+      Text(
+        titleFor(t, ledger),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: styles.callout.copyWith(fontWeight: FontWeight.w600),
+      ),
+      if (subtitle.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: styles.footnote,
+        ),
+      ],
+    ];
+    // With very large text the amount moves under the title, so neither
+    // is squeezed off the screen.
+    final largeText = MediaQuery.textScalerOf(context).scale(10) >= 15;
+
     return PressableScale(
       onPressed: onTap,
       pressedScale: 0.98,
@@ -111,36 +136,30 @@ class TransactionRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    titleFor(t, ledger),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: styles.callout.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: styles.footnote,
+                  ...details,
+                  if (largeText) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: amount,
                     ),
+                    time,
                   ],
                 ],
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                amount,
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  DateFormat.jm().format(t.occurredAt),
-                  style: styles.caption,
-                ),
-              ],
-            ),
+            if (!largeText) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  amount,
+                  const SizedBox(height: AppSpacing.xxs),
+                  time,
+                ],
+              ),
+            ],
           ],
         ),
       ),

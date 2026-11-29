@@ -35,7 +35,12 @@ void main() {
   testWidgets('a new user records money and explores every tab', (
     tester,
   ) async {
+    // The app installs its own error handler (crash reporting). Put the
+    // test framework's back, so a failure is reported and ends the run
+    // instead of being swallowed and leaving it hanging.
+    final testErrorHandler = FlutterError.onError;
     await app.main();
+    FlutterError.onError = testErrorHandler;
     await idle(tester, ms: 3000);
     if (Platform.isAndroid) await binding.convertFlutterSurfaceToImage();
     // First launch asks about anonymous analytics before anything else.
@@ -57,7 +62,12 @@ void main() {
     await shot(tester, '04-add-expense');
     await tap(tester, find.bySemanticsLabel('Continue'), ms: 3000);
     expect(find.text('Dashboard'), findsOneWidget);
-    expect(find.text('Lunch with team'), findsWidgets);
+    // On a small phone with large text the list is below the fold.
+    await tester.scrollUntilVisible(
+      find.text('Lunch with team'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await shot(tester, '05-home-after-first-expense');
 
     // A subscription due today is recorded straight away.
@@ -77,11 +87,20 @@ void main() {
 
     // Transactions, search and the report.
     await tap(tester, find.bySemanticsLabel('Transactions'));
-    expect(find.text('Netflix'), findsWidgets);
     await shot(tester, '09-transactions');
     await tap(tester, find.bySemanticsLabel('See your financial report'));
     await shot(tester, '10-report');
     await tap(tester, find.bySemanticsLabel('Back'));
+    await tester.scrollUntilVisible(
+      find.text('Netflix'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.scrollUntilVisible(
+      find.bySemanticsLabel('Search'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tap(tester, find.bySemanticsLabel('Search'));
     await tester.enterText(find.byType(TextField), 'lunch');
     FocusManager.instance.primaryFocus?.unfocus();

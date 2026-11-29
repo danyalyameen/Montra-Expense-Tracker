@@ -217,16 +217,17 @@ class _CostSummary extends StatelessWidget {
                     fontFeatures: styles.amount.fontFeatures,
                   ),
                 ),
-                Row(
+                // Wraps onto two lines with large text instead of overflowing.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(child: AmountText(yearly, style: styles.footnote)),
-                    Text(' a year', style: styles.footnote),
+                    AmountText(yearly, style: styles.footnote),
+                    Text(' a year · $count active', style: styles.footnote),
                   ],
                 ),
               ],
             ),
           ),
-          Text('$count active', style: styles.footnote),
         ],
       ),
     );
@@ -271,11 +272,13 @@ class _PriceChange extends StatelessWidget {
             color: color,
           ),
           const SizedBox(width: 2),
-          Text(
-            '$percent$since',
-            style: context.textStyles.caption.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              '$percent$since',
+              style: context.textStyles.caption.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
