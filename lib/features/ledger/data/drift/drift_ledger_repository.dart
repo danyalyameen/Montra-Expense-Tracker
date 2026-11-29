@@ -101,6 +101,11 @@ final class DriftLedgerRepository implements LedgerRepository {
               nextDue: r.nextDue,
               autoPost: r.autoPost,
               endsOn: r.endsOn,
+              trialEndsOn: r.trialEndsOn,
+              previousAmount: r.previousAmountMinor == null
+                  ? null
+                  : _money(r.previousAmountMinor!, r.currency),
+              priceChangedOn: r.priceChangedOn,
             ),
         ],
         goals: [
@@ -242,6 +247,14 @@ final class DriftLedgerRepository implements LedgerRepository {
             nextDue: r.nextDue,
             autoPost: Value(r.autoPost),
             endsOn: Value(r.endsOn),
+            trialEndsOn: Value(r.trialEndsOn),
+            // Stored in the rule's currency; a different one is dropped.
+            previousAmountMinor: Value(
+              r.previousAmount?.currency == r.amount.currency
+                  ? r.previousAmount!.minorUnits
+                  : null,
+            ),
+            priceChangedOn: Value(r.priceChangedOn),
           ),
         ),
   );

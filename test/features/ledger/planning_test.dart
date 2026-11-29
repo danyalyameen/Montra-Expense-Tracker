@@ -132,6 +132,97 @@ void main() {
       );
     });
 
+    test(
+      'a subscription is recorded from the first moment of its day',
+      () async {
+        await setUpWith([rule(due: DateTime(2026, 11, 28, 9))]);
+        // Just after midnight, before its 9 AM time.
+        expect(
+          await ledger.postDueRecurring(DateTime(2026, 11, 28, 0, 0, 1)),
+          1,
+        );
+        final posted = ledger.repository.current.transactions.singleWhere(
+          (t) => t.note == 'Netflix',
+        );
+        expect(posted.occurredAt, DateTime(2026, 11, 28, 9)); // its own date
+        expect(await ledger.postDueRecurring(DateTime(2026, 11, 28, 23)), 0);
+      },
+    );
+
+    test('overlapping runs (launch, resume, midnight) post once', () async {
+      await setUpWith([rule()]);
+      final now = DateTime(2026, 11, 28);
+      final results = await Future.wait([
+        ledger.postDueRecurring(now),
+        ledger.postDueRecurring(now),
+      ]);
+      expect(results, [3, 3]); // the same run
+      expect(
+        ledger.repository.current.transactions.where(
+          (t) => t.note == 'Netflix',
+        ),
+        hasLength(3),
+      );
+    });
+
+    test('a new price is remembered as a price change', () async {
+      await setUpWith([rule()]);
+      final netflix = ledger.state.recurring.single;
+      await ledger.saveRecurring(
+        netflix.copyWith(amount: rs(1400)),
+        now: DateTime(2026, 11, 3),
+      );
+      final changed = ledger.state.recurring.single;
+      expect(changed.previousAmount, rs(1100));
+      expect(changed.priceChangedOn, DateTime(2026, 11, 3));
+      expect(changed.priceChange, closeTo(0.2727, 1e-4));
+
+      // Saving without a new price keeps the history.
+      await ledger.saveRecurring(changed.copyWith(nextDue: DateTime(2027)));
+      expect(ledger.state.recurring.single.previousAmount, rs(1100));
+    });
+
+    test('cancel stops a subscription and counts the saving', () async {
+      await setUpWith([rule(due: DateTime(2026, 12, 5))]);
+      await ledger.cancelRecurring(ledger.state.recurring.single);
+      expect(ledger.state.activeRecurring, isEmpty);
+      expect(ledger.state.endedRecurring, hasLength(1));
+      expect(
+        ledger.state.yearlyCostOf(ledger.state.endedRecurring, pkr),
+        rs(13200),
+      );
+      // Nothing more is recorded once cancelled.
+      expect(await ledger.postDueRecurring(DateTime(2027, 3)), 0);
+
+      await ledger.resumeRecurring(
+        ledger.state.recurring.single,
+        DateTime(2027, 3, 10),
+      );
+      expect(ledger.state.activeRecurring, hasLength(1));
+      expect(ledger.state.recurring.single.nextDue, DateTime(2027, 4, 5));
+    });
+
+    test('free trials end when the first payment is taken', () async {
+      final end = DateTime(2026, 12, 1, 9);
+      await setUpWith([
+        RecurringRule(
+          id: 'spotify',
+          name: 'Spotify',
+          type: TransactionType.expense,
+          amount: rs(349),
+          walletId: 'cash',
+          frequency: RecurringFrequency.monthly,
+          nextDue: end,
+          trialEndsOn: end,
+        ),
+      ]);
+      expect(
+        ledger.state.recurringInTrial(DateTime(2026, 11, 28)),
+        hasLength(1),
+      );
+      expect(ledger.state.recurringInTrial(DateTime(2026, 12, 2)), isEmpty);
+    });
+
     test('skip moves on without recording', () async {
       await setUpWith([rule(autoPost: false)]);
       await ledger.skipRecurring(ledger.state.recurring.single);

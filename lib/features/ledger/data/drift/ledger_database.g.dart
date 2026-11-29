@@ -1876,6 +1876,39 @@ class $RecurringRulesTable extends RecurringRules
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _trialEndsOnMeta = const VerificationMeta(
+    'trialEndsOn',
+  );
+  @override
+  late final GeneratedColumn<DateTime> trialEndsOn = GeneratedColumn<DateTime>(
+    'trial_ends_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _previousAmountMinorMeta =
+      const VerificationMeta('previousAmountMinor');
+  @override
+  late final GeneratedColumn<int> previousAmountMinor = GeneratedColumn<int>(
+    'previous_amount_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _priceChangedOnMeta = const VerificationMeta(
+    'priceChangedOn',
+  );
+  @override
+  late final GeneratedColumn<DateTime> priceChangedOn =
+      GeneratedColumn<DateTime>(
+        'price_changed_on',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1890,6 +1923,9 @@ class $RecurringRulesTable extends RecurringRules
     nextDue,
     autoPost,
     endsOn,
+    trialEndsOn,
+    previousAmountMinor,
+    priceChangedOn,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1975,6 +2011,33 @@ class $RecurringRulesTable extends RecurringRules
         endsOn.isAcceptableOrUnknown(data['ends_on']!, _endsOnMeta),
       );
     }
+    if (data.containsKey('trial_ends_on')) {
+      context.handle(
+        _trialEndsOnMeta,
+        trialEndsOn.isAcceptableOrUnknown(
+          data['trial_ends_on']!,
+          _trialEndsOnMeta,
+        ),
+      );
+    }
+    if (data.containsKey('previous_amount_minor')) {
+      context.handle(
+        _previousAmountMinorMeta,
+        previousAmountMinor.isAcceptableOrUnknown(
+          data['previous_amount_minor']!,
+          _previousAmountMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('price_changed_on')) {
+      context.handle(
+        _priceChangedOnMeta,
+        priceChangedOn.isAcceptableOrUnknown(
+          data['price_changed_on']!,
+          _priceChangedOnMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2036,6 +2099,18 @@ class $RecurringRulesTable extends RecurringRules
         DriftSqlType.dateTime,
         data['${effectivePrefix}ends_on'],
       ),
+      trialEndsOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}trial_ends_on'],
+      ),
+      previousAmountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}previous_amount_minor'],
+      ),
+      priceChangedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}price_changed_on'],
+      ),
     );
   }
 
@@ -2065,6 +2140,9 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
   final DateTime nextDue;
   final bool autoPost;
   final DateTime? endsOn;
+  final DateTime? trialEndsOn;
+  final int? previousAmountMinor;
+  final DateTime? priceChangedOn;
   const RecurringRow({
     required this.id,
     required this.name,
@@ -2078,6 +2156,9 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
     required this.nextDue,
     required this.autoPost,
     this.endsOn,
+    this.trialEndsOn,
+    this.previousAmountMinor,
+    this.priceChangedOn,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2106,6 +2187,15 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
     if (!nullToAbsent || endsOn != null) {
       map['ends_on'] = Variable<DateTime>(endsOn);
     }
+    if (!nullToAbsent || trialEndsOn != null) {
+      map['trial_ends_on'] = Variable<DateTime>(trialEndsOn);
+    }
+    if (!nullToAbsent || previousAmountMinor != null) {
+      map['previous_amount_minor'] = Variable<int>(previousAmountMinor);
+    }
+    if (!nullToAbsent || priceChangedOn != null) {
+      map['price_changed_on'] = Variable<DateTime>(priceChangedOn);
+    }
     return map;
   }
 
@@ -2127,6 +2217,15 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
       endsOn: endsOn == null && nullToAbsent
           ? const Value.absent()
           : Value(endsOn),
+      trialEndsOn: trialEndsOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trialEndsOn),
+      previousAmountMinor: previousAmountMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousAmountMinor),
+      priceChangedOn: priceChangedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceChangedOn),
     );
   }
 
@@ -2152,6 +2251,11 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
       nextDue: serializer.fromJson<DateTime>(json['nextDue']),
       autoPost: serializer.fromJson<bool>(json['autoPost']),
       endsOn: serializer.fromJson<DateTime?>(json['endsOn']),
+      trialEndsOn: serializer.fromJson<DateTime?>(json['trialEndsOn']),
+      previousAmountMinor: serializer.fromJson<int?>(
+        json['previousAmountMinor'],
+      ),
+      priceChangedOn: serializer.fromJson<DateTime?>(json['priceChangedOn']),
     );
   }
   @override
@@ -2174,6 +2278,9 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
       'nextDue': serializer.toJson<DateTime>(nextDue),
       'autoPost': serializer.toJson<bool>(autoPost),
       'endsOn': serializer.toJson<DateTime?>(endsOn),
+      'trialEndsOn': serializer.toJson<DateTime?>(trialEndsOn),
+      'previousAmountMinor': serializer.toJson<int?>(previousAmountMinor),
+      'priceChangedOn': serializer.toJson<DateTime?>(priceChangedOn),
     };
   }
 
@@ -2190,6 +2297,9 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
     DateTime? nextDue,
     bool? autoPost,
     Value<DateTime?> endsOn = const Value.absent(),
+    Value<DateTime?> trialEndsOn = const Value.absent(),
+    Value<int?> previousAmountMinor = const Value.absent(),
+    Value<DateTime?> priceChangedOn = const Value.absent(),
   }) => RecurringRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -2203,6 +2313,13 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
     nextDue: nextDue ?? this.nextDue,
     autoPost: autoPost ?? this.autoPost,
     endsOn: endsOn.present ? endsOn.value : this.endsOn,
+    trialEndsOn: trialEndsOn.present ? trialEndsOn.value : this.trialEndsOn,
+    previousAmountMinor: previousAmountMinor.present
+        ? previousAmountMinor.value
+        : this.previousAmountMinor,
+    priceChangedOn: priceChangedOn.present
+        ? priceChangedOn.value
+        : this.priceChangedOn,
   );
   RecurringRow copyWithCompanion(RecurringRulesCompanion data) {
     return RecurringRow(
@@ -2222,6 +2339,15 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
       nextDue: data.nextDue.present ? data.nextDue.value : this.nextDue,
       autoPost: data.autoPost.present ? data.autoPost.value : this.autoPost,
       endsOn: data.endsOn.present ? data.endsOn.value : this.endsOn,
+      trialEndsOn: data.trialEndsOn.present
+          ? data.trialEndsOn.value
+          : this.trialEndsOn,
+      previousAmountMinor: data.previousAmountMinor.present
+          ? data.previousAmountMinor.value
+          : this.previousAmountMinor,
+      priceChangedOn: data.priceChangedOn.present
+          ? data.priceChangedOn.value
+          : this.priceChangedOn,
     );
   }
 
@@ -2239,7 +2365,10 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
           ..write('interval: $interval, ')
           ..write('nextDue: $nextDue, ')
           ..write('autoPost: $autoPost, ')
-          ..write('endsOn: $endsOn')
+          ..write('endsOn: $endsOn, ')
+          ..write('trialEndsOn: $trialEndsOn, ')
+          ..write('previousAmountMinor: $previousAmountMinor, ')
+          ..write('priceChangedOn: $priceChangedOn')
           ..write(')'))
         .toString();
   }
@@ -2258,6 +2387,9 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
     nextDue,
     autoPost,
     endsOn,
+    trialEndsOn,
+    previousAmountMinor,
+    priceChangedOn,
   );
   @override
   bool operator ==(Object other) =>
@@ -2274,7 +2406,10 @@ class RecurringRow extends DataClass implements Insertable<RecurringRow> {
           other.interval == this.interval &&
           other.nextDue == this.nextDue &&
           other.autoPost == this.autoPost &&
-          other.endsOn == this.endsOn);
+          other.endsOn == this.endsOn &&
+          other.trialEndsOn == this.trialEndsOn &&
+          other.previousAmountMinor == this.previousAmountMinor &&
+          other.priceChangedOn == this.priceChangedOn);
 }
 
 class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
@@ -2290,6 +2425,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
   final Value<DateTime> nextDue;
   final Value<bool> autoPost;
   final Value<DateTime?> endsOn;
+  final Value<DateTime?> trialEndsOn;
+  final Value<int?> previousAmountMinor;
+  final Value<DateTime?> priceChangedOn;
   final Value<int> rowid;
   const RecurringRulesCompanion({
     this.id = const Value.absent(),
@@ -2304,6 +2442,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
     this.nextDue = const Value.absent(),
     this.autoPost = const Value.absent(),
     this.endsOn = const Value.absent(),
+    this.trialEndsOn = const Value.absent(),
+    this.previousAmountMinor = const Value.absent(),
+    this.priceChangedOn = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecurringRulesCompanion.insert({
@@ -2319,6 +2460,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
     required DateTime nextDue,
     this.autoPost = const Value.absent(),
     this.endsOn = const Value.absent(),
+    this.trialEndsOn = const Value.absent(),
+    this.previousAmountMinor = const Value.absent(),
+    this.priceChangedOn = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -2341,6 +2485,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
     Expression<DateTime>? nextDue,
     Expression<bool>? autoPost,
     Expression<DateTime>? endsOn,
+    Expression<DateTime>? trialEndsOn,
+    Expression<int>? previousAmountMinor,
+    Expression<DateTime>? priceChangedOn,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2356,6 +2503,10 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
       if (nextDue != null) 'next_due': nextDue,
       if (autoPost != null) 'auto_post': autoPost,
       if (endsOn != null) 'ends_on': endsOn,
+      if (trialEndsOn != null) 'trial_ends_on': trialEndsOn,
+      if (previousAmountMinor != null)
+        'previous_amount_minor': previousAmountMinor,
+      if (priceChangedOn != null) 'price_changed_on': priceChangedOn,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2373,6 +2524,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
     Value<DateTime>? nextDue,
     Value<bool>? autoPost,
     Value<DateTime?>? endsOn,
+    Value<DateTime?>? trialEndsOn,
+    Value<int?>? previousAmountMinor,
+    Value<DateTime?>? priceChangedOn,
     Value<int>? rowid,
   }) {
     return RecurringRulesCompanion(
@@ -2388,6 +2542,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
       nextDue: nextDue ?? this.nextDue,
       autoPost: autoPost ?? this.autoPost,
       endsOn: endsOn ?? this.endsOn,
+      trialEndsOn: trialEndsOn ?? this.trialEndsOn,
+      previousAmountMinor: previousAmountMinor ?? this.previousAmountMinor,
+      priceChangedOn: priceChangedOn ?? this.priceChangedOn,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2435,6 +2592,15 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
     if (endsOn.present) {
       map['ends_on'] = Variable<DateTime>(endsOn.value);
     }
+    if (trialEndsOn.present) {
+      map['trial_ends_on'] = Variable<DateTime>(trialEndsOn.value);
+    }
+    if (previousAmountMinor.present) {
+      map['previous_amount_minor'] = Variable<int>(previousAmountMinor.value);
+    }
+    if (priceChangedOn.present) {
+      map['price_changed_on'] = Variable<DateTime>(priceChangedOn.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2456,6 +2622,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRow> {
           ..write('nextDue: $nextDue, ')
           ..write('autoPost: $autoPost, ')
           ..write('endsOn: $endsOn, ')
+          ..write('trialEndsOn: $trialEndsOn, ')
+          ..write('previousAmountMinor: $previousAmountMinor, ')
+          ..write('priceChangedOn: $priceChangedOn, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5441,6 +5610,9 @@ typedef $$RecurringRulesTableCreateCompanionBuilder =
       required DateTime nextDue,
       Value<bool> autoPost,
       Value<DateTime?> endsOn,
+      Value<DateTime?> trialEndsOn,
+      Value<int?> previousAmountMinor,
+      Value<DateTime?> priceChangedOn,
       Value<int> rowid,
     });
 typedef $$RecurringRulesTableUpdateCompanionBuilder =
@@ -5457,6 +5629,9 @@ typedef $$RecurringRulesTableUpdateCompanionBuilder =
       Value<DateTime> nextDue,
       Value<bool> autoPost,
       Value<DateTime?> endsOn,
+      Value<DateTime?> trialEndsOn,
+      Value<int?> previousAmountMinor,
+      Value<DateTime?> priceChangedOn,
       Value<int> rowid,
     });
 
@@ -5530,6 +5705,21 @@ class $$RecurringRulesTableFilterComposer
     column: $table.endsOn,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<DateTime> get trialEndsOn => $composableBuilder(
+    column: $table.trialEndsOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get previousAmountMinor => $composableBuilder(
+    column: $table.previousAmountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get priceChangedOn => $composableBuilder(
+    column: $table.priceChangedOn,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$RecurringRulesTableOrderingComposer
@@ -5600,6 +5790,21 @@ class $$RecurringRulesTableOrderingComposer
     column: $table.endsOn,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get trialEndsOn => $composableBuilder(
+    column: $table.trialEndsOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get previousAmountMinor => $composableBuilder(
+    column: $table.previousAmountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get priceChangedOn => $composableBuilder(
+    column: $table.priceChangedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RecurringRulesTableAnnotationComposer
@@ -5650,6 +5855,21 @@ class $$RecurringRulesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get endsOn =>
       $composableBuilder(column: $table.endsOn, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get trialEndsOn => $composableBuilder(
+    column: $table.trialEndsOn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get previousAmountMinor => $composableBuilder(
+    column: $table.previousAmountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get priceChangedOn => $composableBuilder(
+    column: $table.priceChangedOn,
+    builder: (column) => column,
+  );
 }
 
 class $$RecurringRulesTableTableManager
@@ -5701,6 +5921,9 @@ class $$RecurringRulesTableTableManager
                 Value<DateTime> nextDue = const Value.absent(),
                 Value<bool> autoPost = const Value.absent(),
                 Value<DateTime?> endsOn = const Value.absent(),
+                Value<DateTime?> trialEndsOn = const Value.absent(),
+                Value<int?> previousAmountMinor = const Value.absent(),
+                Value<DateTime?> priceChangedOn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecurringRulesCompanion(
                 id: id,
@@ -5715,6 +5938,9 @@ class $$RecurringRulesTableTableManager
                 nextDue: nextDue,
                 autoPost: autoPost,
                 endsOn: endsOn,
+                trialEndsOn: trialEndsOn,
+                previousAmountMinor: previousAmountMinor,
+                priceChangedOn: priceChangedOn,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5731,6 +5957,9 @@ class $$RecurringRulesTableTableManager
                 required DateTime nextDue,
                 Value<bool> autoPost = const Value.absent(),
                 Value<DateTime?> endsOn = const Value.absent(),
+                Value<DateTime?> trialEndsOn = const Value.absent(),
+                Value<int?> previousAmountMinor = const Value.absent(),
+                Value<DateTime?> priceChangedOn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecurringRulesCompanion.insert(
                 id: id,
@@ -5745,6 +5974,9 @@ class $$RecurringRulesTableTableManager
                 nextDue: nextDue,
                 autoPost: autoPost,
                 endsOn: endsOn,
+                trialEndsOn: trialEndsOn,
+                previousAmountMinor: previousAmountMinor,
+                priceChangedOn: priceChangedOn,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

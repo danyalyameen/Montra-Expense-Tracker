@@ -76,6 +76,10 @@ class RecurringRules extends Table {
   DateTimeColumn get nextDue => dateTime()();
   BoolColumn get autoPost => boolean().withDefault(const Constant(false))();
   DateTimeColumn get endsOn => dateTime().nullable()();
+  // Added in schema 2.
+  DateTimeColumn get trialEndsOn => dateTime().nullable()();
+  IntColumn get previousAmountMinor => integer().nullable()();
+  DateTimeColumn get priceChangedOn => dateTime().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -164,7 +168,7 @@ class LedgerDatabase extends _$LedgerDatabase {
 
   /// Bump on every schema change and add a step to [migration].
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -182,6 +186,14 @@ class LedgerDatabase extends _$LedgerDatabase {
             ),
         ]),
       );
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        // Free trials and price changes on subscriptions.
+        await m.addColumn(recurringRules, recurringRules.trialEndsOn);
+        await m.addColumn(recurringRules, recurringRules.previousAmountMinor);
+        await m.addColumn(recurringRules, recurringRules.priceChangedOn);
+      }
     },
   );
 }

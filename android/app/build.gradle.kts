@@ -20,7 +20,9 @@ android {
     // TODO(brand): set the final application ID before the first Play upload.
     // It can never change once the app is published.
     namespace = "com.example.expense_tracker"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications and androidx.core 1.19 compile against
+    // API 37. Only the compile SDK moves; targetSdk stays Flutter's default.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

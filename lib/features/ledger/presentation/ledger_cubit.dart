@@ -248,6 +248,30 @@ final class LedgerState extends Equatable {
     ];
   }
 
+  /// Rules that stopped: cancelled by the user or past their end date.
+  List<RecurringRule> get endedRecurring => [
+    for (final rule in snapshot.recurring)
+      if (rule.endsOn != null && rule.nextDue.isAfter(rule.endsOn!)) rule,
+  ];
+
+  /// Running rules still in a free trial at [now], soonest to end first.
+  List<RecurringRule> recurringInTrial(DateTime now) => [
+    for (final rule in activeRecurring)
+      if (rule.inTrial(now)) rule,
+  ]..sort((a, b) => a.trialEndsOn!.compareTo(b.trialEndsOn!));
+
+  /// What the expenses among [rules] cost a year, in [currency].
+  Money yearlyCostOf(Iterable<RecurringRule> rules, Currency currency) {
+    var total = 0;
+    for (final rule in rules) {
+      if (rule.type == TransactionType.expense &&
+          rule.amount.currency == currency) {
+        total += rule.yearlyMinorUnits;
+      }
+    }
+    return Money(total, currency);
+  }
+
   /// Monthly cost of recurring expenses (subscriptions, bills, rent).
   Money recurringMonthlyCost(Currency currency) {
     var total = 0;
@@ -343,15 +367,26 @@ class LedgerCubit extends Cubit<LedgerState> {
     rule.copyWith(nextDue: rule.nextAfter(rule.nextDue)),
   );
 
-  /// Records every missed occurrence of auto-recorded rules up to [now].
-  /// Returns how many transactions were added.
-  Future<int> postDueRecurring(DateTime now) async {
+  /// Records every occurrence of auto-recorded rules due today or earlier,
+  /// dated on its due date. Runs at launch, when the app comes back to the
+  /// foreground and at midnight, so a subscription shows up on the exact
+  /// day it renews. Returns how many transactions were added.
+  ///
+  /// Safe to call repeatedly or concurrently: occurrence ids come from the
+  /// rule and date, and overlapping calls share one run.
+  Future<int> postDueRecurring(DateTime now) =>
+      _posting ??= _postDue(now).whenComplete(() => _posting = null);
+
+  Future<int>? _posting;
+
+  Future<int> _postDue(DateTime now) async {
+    final endOfToday = DateTime(now.year, now.month, now.day + 1);
     var posted = 0;
     for (final original in _repository.current.recurring) {
       if (!original.autoPost) continue;
       var rule = original;
       // Cap catch-up so a rule left for years cannot flood the ledger.
-      for (var i = 0; i < 36 && !rule.nextDue.isAfter(now); i++) {
+      for (var i = 0; i < 36 && rule.nextDue.isBefore(endOfToday); i++) {
         if (rule.endsOn != null && rule.nextDue.isAfter(rule.endsOn!)) break;
         await markRecurringPaid(rule);
         posted++;
@@ -361,11 +396,45 @@ class LedgerCubit extends Cubit<LedgerState> {
     return posted;
   }
 
+  /// Stops [rule] from its next payment on; it stays listed as cancelled,
+  /// with what cancelling saves.
+  Future<void> cancelRecurring(RecurringRule rule) => _repository.saveRecurring(
+    rule.copyWith(endsOn: () => rule.nextDue.subtract(const Duration(days: 1))),
+  );
+
+  /// Starts a cancelled [rule] again from its next date after [now].
+  Future<void> resumeRecurring(RecurringRule rule, DateTime now) async {
+    var next = rule.nextDue;
+    while (next.isBefore(DateTime(now.year, now.month, now.day))) {
+      next = rule.nextAfter(next);
+    }
+    await _repository.saveRecurring(
+      rule.copyWith(endsOn: () => null, nextDue: next),
+    );
+  }
+
   static String recurringOccurrenceId(RecurringRule rule, DateTime due) =>
       '${rule.id}@${due.year}-${due.month}-${due.day}';
 
-  Future<void> saveRecurring(RecurringRule rule) =>
-      _repository.saveRecurring(rule);
+  /// Saves [rule]. A new amount on an existing rule is remembered as a
+  /// price change, so quiet subscription price rises get noticed.
+  Future<void> saveRecurring(RecurringRule rule, {DateTime? now}) {
+    final existing = state.snapshot.recurring
+        .where((r) => r.id == rule.id)
+        .firstOrNull;
+    final changed =
+        existing != null &&
+        existing.amount.currency == rule.amount.currency &&
+        existing.amount != rule.amount;
+    return _repository.saveRecurring(
+      changed
+          ? rule.copyWith(
+              previousAmount: () => existing.amount,
+              priceChangedOn: () => now ?? DateTime.now(),
+            )
+          : rule,
+    );
+  }
 
   Future<void> deleteRecurring(String id) => _repository.deleteRecurring(id);
 

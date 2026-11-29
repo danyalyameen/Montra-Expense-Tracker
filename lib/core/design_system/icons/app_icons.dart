@@ -90,6 +90,23 @@ abstract final class AppIcons {
   static const IconData edit = LucideIcons.pencil;
   static const IconData export = LucideIcons.fileSpreadsheet;
   static const IconData reminder = LucideIcons.bellRing;
+  static const IconData trial = LucideIcons.hourglass;
+  static const IconData cancel = LucideIcons.ban;
+  static const IconData resume = LucideIcons.rotateCcw;
+  static const IconData priceUp = LucideIcons.trendingUp;
+  static const IconData priceDown = LucideIcons.trendingDown;
+  static const IconData savings = LucideIcons.piggyBank;
+  static const IconData duplicate = LucideIcons.copy;
+  static const IconData calculator = LucideIcons.calculator;
+  static const IconData attachment = LucideIcons.paperclip;
+  static const IconData camera = LucideIcons.camera;
+  static const IconData gallery2 = LucideIcons.image;
+  static const IconData lock = LucideIcons.lockKeyhole;
+  static const IconData biometric = LucideIcons.fingerprint;
+  static const IconData backup = LucideIcons.databaseBackup;
+  static const IconData restore = LucideIcons.archiveRestore;
+  static const IconData palette = LucideIcons.palette;
+  static const IconData tag = LucideIcons.tag;
   static const IconData add = LucideIcons.plus;
   static const IconData subtract = LucideIcons.minus;
 }

@@ -83,6 +83,9 @@ void main() {
         frequency: RecurringFrequency.monthly,
         nextDue: day,
         autoPost: true,
+        trialEndsOn: day,
+        previousAmount: const Money(90000, rs),
+        priceChangedOn: DateTime(2026, 10, 2),
       ),
     );
     await repo.saveGoal(
@@ -126,6 +129,9 @@ void main() {
     expect(s.recurring.single.name, 'Netflix');
     expect(s.recurring.single.autoPost, isTrue);
     expect(s.recurring.single.frequency, RecurringFrequency.monthly);
+    expect(s.recurring.single.trialEndsOn, day);
+    expect(s.recurring.single.previousAmount, const Money(90000, rs));
+    expect(s.recurring.single.priceChangedOn, DateTime(2026, 10, 2));
     expect(s.goals.single.targetDate, DateTime(2027, 6));
     expect(s.goalContributions.single.amount, const Money(2500000, rs));
     expect(s.debts.single.direction, DebtDirection.lent);
@@ -177,5 +183,49 @@ void main() {
       expect(restored.state.currency, Currency.eur);
       expect(restored.state.source, CurrencySource.manual);
     });
+  });
+
+  test('a version 1 database upgrades without losing rules', () async {
+    final old = LedgerDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw
+            ..execute('''
+              CREATE TABLE recurring_rules (
+                id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL,
+                type TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+                currency TEXT NOT NULL, wallet_id TEXT NOT NULL,
+                category_id TEXT, frequency TEXT NOT NULL,
+                interval INTEGER NOT NULL DEFAULT 1,
+                next_due INTEGER NOT NULL,
+                auto_post INTEGER NOT NULL DEFAULT 0, ends_on INTEGER)
+            ''')
+            ..execute(
+              "INSERT INTO recurring_rules VALUES ('r1', 'Rent', 'expense', "
+              "4500000, 'PKR', 'bank', 'bills', 'monthly', 1, 1796198400, "
+              '0, NULL)',
+            )
+            ..execute('PRAGMA user_version = 1');
+        },
+      ),
+    );
+    addTearDown(old.close);
+
+    final rows = await old.select(old.recurringRules).get();
+    expect(rows.single.name, 'Rent');
+    expect(rows.single.trialEndsOn, isNull);
+    expect(rows.single.previousAmountMinor, isNull);
+    final columns = await old
+        .customSelect('PRAGMA table_info(recurring_rules)')
+        .map((r) => r.read<String>('name'))
+        .get();
+    expect(
+      columns,
+      containsAll([
+        'trial_ends_on',
+        'previous_amount_minor',
+        'price_changed_on',
+      ]),
+    );
   });
 }

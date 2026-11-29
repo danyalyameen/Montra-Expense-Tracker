@@ -105,6 +105,86 @@ void main() {
     );
   });
 
+  group('subscriptions', () {
+    RecurringRule netflix({
+      DateTime? due,
+      DateTime? trialEndsOn,
+      Money? previousAmount,
+    }) => RecurringRule(
+      id: 'netflix',
+      name: 'Netflix',
+      type: TransactionType.expense,
+      amount: const Money(1400, Currency.usd),
+      walletId: 'cash',
+      categoryId: 'subscriptions',
+      frequency: RecurringFrequency.monthly,
+      nextDue: due ?? today.add(const Duration(days: 10)),
+      autoPost: true,
+      trialEndsOn: trialEndsOn,
+      previousAmount: previousAmount,
+      priceChangedOn: previousAmount == null ? null : DateTime(2026, 11, 3),
+    );
+
+    testWidgets('a renewal later today is recorded on opening', (tester) async {
+      final ledger = await tester.pumpApp(
+        ledger: sampleLedger().copyWith(
+          recurring: [
+            netflix(due: DateTime(now.year, now.month, now.day, 23, 59)),
+          ],
+        ),
+      );
+      final charge = ledger.current.transactions.singleWhere(
+        (t) => t.note == 'Netflix',
+      );
+      expect(charge.occurredAt.day, now.day);
+    });
+
+    testWidgets('a free trial can be cancelled before it charges', (
+      tester,
+    ) async {
+      final end = today.add(const Duration(days: 2));
+      final ledger = await tester.pumpApp(
+        size: const Size(390, 1400),
+        ledger: sampleLedger().copyWith(
+          recurring: [netflix(due: end, trialEndsOn: end)],
+        ),
+        initialLocation: AppRoutes.planSection(PlanningSection.recurring),
+      );
+      expect(find.text('Free trials'), findsOneWidget);
+      expect(find.text('Free trial ends in 2 days'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Cancel trial'));
+      await tester.pumpAndSettle();
+
+      expect(ledger.current.recurring.single.endsOn, isNotNull);
+      expect(find.text('Free trials'), findsNothing);
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.textContaining('Cancelling these saves you'), findsOneWidget);
+    });
+
+    testWidgets('a price rise shows, and editing records one', (tester) async {
+      final ledger = await tester.pumpApp(
+        size: const Size(390, 1400),
+        ledger: sampleLedger().copyWith(recurring: [netflix()]),
+        initialLocation: AppRoutes.planSection(PlanningSection.recurring),
+      );
+      expect(find.textContaining('% since'), findsNothing);
+
+      await tester.tap(find.text('Netflix'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '14'), '17.5');
+      await tester.tap(find.bySemanticsLabel('Save'));
+      await tester.pumpAndSettle();
+
+      final rule = ledger.current.recurring.single;
+      expect(rule.amount, const Money(1750, Currency.usd));
+      expect(rule.previousAmount, const Money(1400, Currency.usd));
+      expect(find.textContaining('25% since'), findsOneWidget);
+    });
+  });
+
   testWidgets('home lists payments coming up this week', (tester) async {
     await tester.pumpApp(
       ledger: sampleLedger().copyWith(

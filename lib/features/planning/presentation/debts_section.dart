@@ -207,7 +207,7 @@ class _DebtRow extends StatelessWidget {
         ? (lent ? 'Paid you back in full' : 'You paid back in full')
         : due == null
         ? '${lent ? 'Lent' : 'Borrowed'} on ${DateFormat.MMMd().format(debt.date)}'
-        : '${lent ? 'Lent' : 'Borrowed'}, ${dueLabel(due, now).toLowerCase()}';
+        : '${lent ? 'Lent' : 'Borrowed'}, ${dueLabelInline(due, now)}';
 
     return GroupedRow(
       leading: Container(

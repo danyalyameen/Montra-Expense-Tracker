@@ -11,6 +11,7 @@ import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
+import 'package:expense_tracker/features/ledger/presentation/recurring_autopost.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
@@ -77,14 +78,7 @@ class _AppState extends State<App> {
         providers: [
           BlocProvider(create: (_) => ThemeModeCubit(widget.settings)),
           BlocProvider(create: (_) => PrivacyModeCubit(widget.settings)),
-          BlocProvider(
-            create: (_) {
-              final cubit = LedgerCubit(widget.ledgerRepository);
-              // Record any auto-recorded bills that fell due while closed.
-              unawaited(cubit.postDueRecurring(DateTime.now()));
-              return cubit;
-            },
-          ),
+          BlocProvider(create: (_) => LedgerCubit(widget.ledgerRepository)),
           BlocProvider(
             lazy: false, // keeps scheduled reminders current from launch
             create: (context) => RemindersCubit(
@@ -104,21 +98,23 @@ class _AppState extends State<App> {
             },
           ),
         ],
-        child: BlocBuilder<ThemeModeCubit, ThemeMode>(
-          builder: (context, themeMode) => MaterialApp.router(
-            title: Brand.appName,
-            debugShowCheckedModeBanner: false,
-            themeMode: themeMode,
-            theme: buildMaterialTheme(AppThemeData.light),
-            darkTheme: buildMaterialTheme(AppThemeData.dark),
-            routerConfig: _router,
-            builder: (context, child) => AppTheme(
-              data: AppThemeData.forBrightness(Theme.of(context).brightness),
-              // Respect the user's text size, but cap it so layouts stay
-              // usable.
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 2,
-                child: child ?? const SizedBox.shrink(),
+        child: RecurringAutoPost(
+          child: BlocBuilder<ThemeModeCubit, ThemeMode>(
+            builder: (context, themeMode) => MaterialApp.router(
+              title: Brand.appName,
+              debugShowCheckedModeBanner: false,
+              themeMode: themeMode,
+              theme: buildMaterialTheme(AppThemeData.light),
+              darkTheme: buildMaterialTheme(AppThemeData.dark),
+              routerConfig: _router,
+              builder: (context, child) => AppTheme(
+                data: AppThemeData.forBrightness(Theme.of(context).brightness),
+                // Respect the user's text size, but cap it so layouts stay
+                // usable.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 2,
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

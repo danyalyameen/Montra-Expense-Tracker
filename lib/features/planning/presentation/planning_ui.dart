@@ -24,6 +24,27 @@ String dueLabel(DateTime due, DateTime now) {
   return DateFormat.MMMd().format(due);
 }
 
+/// [dueLabel] for the middle of a sentence: "in 3 days", "due today", but
+/// dates keep their capital ("Dec 11").
+String dueLabelInline(DateTime due, DateTime now) {
+  final label = dueLabel(due, now);
+  final isDate = label == DateFormat.MMMd().format(due);
+  return isDate ? label : label.toLowerCase();
+}
+
+/// "Free trial ends today", "...tomorrow", "...in 5 days" or "...on Dec 2".
+String trialLabel(DateTime end, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  final days = DateTime(end.year, end.month, end.day).difference(today).inDays;
+  final when = switch (days) {
+    <= 0 => 'today',
+    1 => 'tomorrow',
+    < 7 => 'in $days days',
+    _ => 'on ${DateFormat.MMMd().format(end)}',
+  };
+  return 'Free trial ends $when';
+}
+
 String frequencyLabel(RecurringFrequency frequency, int interval) {
   final unit = switch (frequency) {
     RecurringFrequency.weekly => 'week',

@@ -60,13 +60,46 @@ void main() {
       expect(reminders.map((r) => r.ruleId).toSet(), {'Internet'});
     });
 
-    test('only bills paid by hand: not income or auto-recorded ones', () {
+    test('income gets nothing; auto subscriptions say they renewed', () {
       expect(
-        plan([
-          bill('Salary', nextDue: now, type: TransactionType.income),
-          bill('Rent', nextDue: DateTime(2026, 11, 12), autoPost: true),
-        ]),
+        plan([bill('Salary', nextDue: now, type: TransactionType.income)]),
         isEmpty,
+      );
+      final netflix = plan([
+        bill('Netflix', nextDue: DateTime(2026, 11, 12), autoPost: true),
+      ]);
+      expect(netflix.map((r) => r.at), [
+        DateTime(2026, 11, 12, 9),
+        DateTime(2026, 12, 12, 9),
+      ]);
+      expect(netflix.first.title, 'Netflix renews today');
+      expect(netflix.first.body, endsWith('recorded automatically.'));
+    });
+
+    test('free trials are flagged 3 days and 1 day before charging', () {
+      final trialEnd = DateTime(2026, 11, 20, 9);
+      final reminders = plan([
+        RecurringRule(
+          id: 'Spotify',
+          name: 'Spotify',
+          type: TransactionType.expense,
+          amount: const Money(34900, Currency.pkr),
+          walletId: 'cash',
+          frequency: RecurringFrequency.monthly,
+          nextDue: trialEnd,
+          trialEndsOn: trialEnd,
+        ),
+      ]);
+      expect(reminders.take(3).map((r) => (r.at, r.title)), [
+        (DateTime(2026, 11, 17, 10), 'Spotify free trial ends in 3 days'),
+        (DateTime(2026, 11, 19, 18), 'Spotify free trial ends tomorrow'),
+        (DateTime(2026, 11, 20, 9), 'Spotify is due today'),
+      ]);
+      expect(reminders[1].body, contains('Cancel today'));
+      // No separate "due tomorrow" on the evening the trial warning goes.
+      expect(
+        reminders.where((r) => r.at == DateTime(2026, 11, 19, 18)),
+        hasLength(1),
       );
     });
 

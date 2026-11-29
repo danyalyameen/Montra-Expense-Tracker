@@ -22,11 +22,16 @@ import 'package:expense_tracker/features/ledger/presentation/widgets/transaction
 import 'package:expense_tracker/features/planning/presentation/planning_ui.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
-/// Bills, subscriptions and salary that repeat: what is due now (mark it
-/// paid or skip it), what is coming up, and what it all costs a month.
+/// Subscriptions, bills and salary that repeat: what they cost a month and
+/// a year, free trials about to turn into charges, what is due now (mark it
+/// paid or skip it), what is coming up, and what cancelling has saved.
+///
+/// Subscriptions set to record automatically are added on the exact day
+/// they renew, without the user doing anything.
 class RecurringSection extends StatelessWidget {
   const RecurringSection({this.now, super.key});
 
@@ -40,14 +45,16 @@ class RecurringSection extends StatelessWidget {
     );
     final today = now ?? DateTime.now();
     final active = ledger.activeRecurring;
+    final ended = ledger.endedRecurring;
 
-    if (active.isEmpty) {
+    if (active.isEmpty && ended.isEmpty) {
       return EmptyState(
         icon: AppIcons.recurring,
         title: 'Nothing repeats yet',
         message:
-            'Add rent, bills, subscriptions or your salary once, and '
-            'they are tracked every time they come round.',
+            'Add subscriptions, rent, bills or your salary once. '
+            'Subscriptions are recorded on the day they renew, and you '
+            'are warned before a free trial starts charging.',
         action: AppButton(
           label: 'Add recurring payment',
           onPressed: () => showRecurringForm(context),
@@ -55,46 +62,41 @@ class RecurringSection extends StatelessWidget {
       );
     }
 
-    final due = ledger.recurringDue(today);
-    final upcoming = ledger.recurringUpcoming(today);
+    final trials = ledger.recurringInTrial(today);
+    final due = [
+      for (final rule in ledger.recurringDue(today))
+        if (!trials.contains(rule)) rule,
+    ];
+    final upcoming = [
+      for (final rule in ledger.recurringUpcoming(today))
+        if (!trials.contains(rule)) rule,
+    ];
     final later = [
       for (final rule in active)
-        if (!due.contains(rule) && !upcoming.contains(rule)) rule,
+        if (!trials.contains(rule) &&
+            !due.contains(rule) &&
+            !upcoming.contains(rule))
+          rule,
     ];
     final styles = context.textStyles;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GlassSurface(
-          borderRadius: BorderRadius.circular(AppRadii.xl),
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              CategoryTile(
-                icon: AppIcons.recurring,
-                color: context.colors.accent,
-                size: 44,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Recurring costs a month', style: styles.footnote),
-                    AmountText(
-                      ledger.recurringMonthlyCost(currency),
-                      style: styles.title2.copyWith(
-                        fontFeatures: styles.amount.fontFeatures,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text('${active.length} active', style: styles.footnote),
-            ],
-          ),
+        _CostSummary(
+          monthly: ledger.recurringMonthlyCost(currency),
+          yearly: ledger.yearlyCostOf(active, currency),
+          count: active.length,
         ),
+        if (trials.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xl),
+          Text('Free trials', style: styles.headline),
+          const SizedBox(height: AppSpacing.sm),
+          for (final rule in trials) ...[
+            _TrialCard(rule: rule, ledger: ledger, now: today),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ],
         if (due.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xl),
           Text('Due', style: styles.headline),
@@ -124,6 +126,46 @@ class RecurringSection extends StatelessWidget {
             ],
           ),
         ],
+        if (ended.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xl),
+          GroupedSection(
+            header: 'Cancelled',
+            children: [
+              for (final rule in ended)
+                _RecurringRow(rule: rule, ledger: ledger, now: today),
+            ],
+          ),
+          if (ledger.yearlyCostOf(ended, currency).isPositive)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                0,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    AppIcons.savings,
+                    size: 18,
+                    color: context.colors.income,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      'Cancelling these saves you '
+                      '${ledger.yearlyCostOf(ended, currency).format()} a '
+                      'year',
+                      style: styles.footnote.copyWith(
+                        color: context.colors.income,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
         const SizedBox(height: AppSpacing.xl),
         AppButton(
           label: 'Add recurring payment',
@@ -137,11 +179,203 @@ class RecurringSection extends StatelessWidget {
   }
 }
 
+class _CostSummary extends StatelessWidget {
+  const _CostSummary({
+    required this.monthly,
+    required this.yearly,
+    required this.count,
+  });
+
+  final Money monthly;
+  final Money yearly;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final styles = context.textStyles;
+    return GlassSurface(
+      borderRadius: BorderRadius.circular(AppRadii.xl),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Row(
+        children: [
+          CategoryTile(
+            icon: AppIcons.recurring,
+            color: context.colors.accent,
+            size: 44,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Recurring costs a month', style: styles.footnote),
+                AmountText(
+                  monthly,
+                  style: styles.title2.copyWith(
+                    fontFeatures: styles.amount.fontFeatures,
+                  ),
+                ),
+                Row(
+                  children: [
+                    Flexible(child: AmountText(yearly, style: styles.footnote)),
+                    Text(' a year', style: styles.footnote),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Text('$count active', style: styles.footnote),
+        ],
+      ),
+    );
+  }
+}
+
 Widget _ruleIcon(RecurringRule rule, LedgerState ledger, AppThemeData theme) {
   final category = ledger.categoryById(rule.categoryId);
   return category == null
       ? CategoryTile(icon: rule.type.icon, color: rule.type.color(theme.colors))
       : CategoryTile.forCategory(category);
+}
+
+Money _signed(RecurringRule rule) =>
+    rule.type == TransactionType.expense ? -rule.amount : rule.amount;
+
+/// "▲ 17% since Nov 3" when a subscription's price changed.
+class _PriceChange extends StatelessWidget {
+  const _PriceChange(this.rule);
+
+  final RecurringRule rule;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = rule.priceChange;
+    if (change == null || change == 0) return const SizedBox.shrink();
+    final up = change > 0;
+    final color = up ? context.colors.expense : context.colors.income;
+    final percent = NumberFormat.percentPattern().format(change.abs());
+    final since = rule.priceChangedOn == null
+        ? ''
+        : ' since ${DateFormat.MMMd().format(rule.priceChangedOn!)}';
+    return Semantics(
+      label: 'Price ${up ? 'up' : 'down'} $percent$since',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            up ? AppIcons.priceUp : AppIcons.priceDown,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            '$percent$since',
+            style: context.textStyles.caption.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrialCard extends StatelessWidget {
+  const _TrialCard({
+    required this.rule,
+    required this.ledger,
+    required this.now,
+  });
+
+  final RecurringRule rule;
+  final LedgerState ledger;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final styles = context.textStyles;
+    final colors = context.colors;
+    final end = rule.trialEndsOn!;
+    final soon = end.difference(now).inDays < 3;
+    return GlassSurface(
+      borderRadius: BorderRadius.circular(AppRadii.xl),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _ruleIcon(rule, ledger, context.appTheme),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(rule.name, style: styles.headline),
+                    Row(
+                      children: [
+                        Icon(
+                          AppIcons.trial,
+                          size: 14,
+                          color: soon ? colors.expense : colors.labelSecondary,
+                        ),
+                        const SizedBox(width: AppSpacing.xxs),
+                        Flexible(
+                          child: Text(
+                            trialLabel(end, now),
+                            style: styles.footnote.copyWith(
+                              color: soon ? colors.expense : null,
+                              fontWeight: soon ? FontWeight.w600 : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('then', style: styles.caption),
+                  AmountText(rule.amount),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: 'Cancel trial',
+                  icon: AppIcons.cancel,
+                  variant: AppButtonVariant.tonal,
+                  expanded: true,
+                  onPressed: () async {
+                    await context.read<LedgerCubit>().cancelRecurring(rule);
+                    unawaited(AppHaptics.success());
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: AppButton(
+                  label: 'Edit',
+                  icon: AppIcons.edit,
+                  variant: AppButtonVariant.tonal,
+                  expanded: true,
+                  onPressed: () => showRecurringForm(context, existing: rule),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _DueCard extends StatelessWidget {
@@ -183,13 +417,7 @@ class _DueCard extends StatelessWidget {
                   ],
                 ),
               ),
-              AmountText(
-                rule.type == TransactionType.expense
-                    ? -rule.amount
-                    : rule.amount,
-                colorBySign: true,
-                showPlusSign: true,
-              ),
+              AmountText(_signed(rule), colorBySign: true, showPlusSign: true),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -224,6 +452,66 @@ class _DueCard extends StatelessWidget {
   }
 }
 
+enum _RuleAction { paid, skip, edit, cancel, resume, delete }
+
+Future<void> _showRuleActions(
+  BuildContext context,
+  RecurringRule rule,
+  DateTime now,
+) async {
+  final cubit = context.read<LedgerCubit>();
+  final ended = rule.endsOn != null && rule.nextDue.isAfter(rule.endsOn!);
+  final isExpense = rule.type == TransactionType.expense;
+  final action = await showGlassSheet<_RuleAction>(
+    context,
+    title: rule.name,
+    builder: (sheetContext) {
+      GroupedRow row(IconData icon, String title, _RuleAction action) =>
+          GroupedRow(
+            icon: icon,
+            title: title,
+            onTap: () => Navigator.of(sheetContext).pop(action),
+          );
+      return GroupedSection(
+        children: [
+          if (ended)
+            row(AppIcons.resume, 'Resume', _RuleAction.resume)
+          else ...[
+            if (!rule.autoPost)
+              row(AppIcons.paid, 'Mark next payment as paid', _RuleAction.paid),
+            row(AppIcons.skip, 'Skip next payment', _RuleAction.skip),
+            row(AppIcons.edit, 'Edit', _RuleAction.edit),
+            row(
+              AppIcons.cancel,
+              isExpense ? 'Cancel subscription' : 'Stop',
+              _RuleAction.cancel,
+            ),
+          ],
+          row(AppIcons.delete, 'Delete', _RuleAction.delete),
+        ],
+      );
+    },
+  );
+  if (!context.mounted) return;
+  switch (action) {
+    case _RuleAction.paid:
+      await cubit.markRecurringPaid(rule, paidAt: DateTime.now());
+    case _RuleAction.skip:
+      await cubit.skipRecurring(rule);
+    case _RuleAction.edit:
+      await showRecurringForm(context, existing: rule);
+    case _RuleAction.cancel:
+      await cubit.cancelRecurring(rule);
+    case _RuleAction.resume:
+      await cubit.resumeRecurring(rule, now);
+    case _RuleAction.delete:
+      await cubit.deleteRecurring(rule.id);
+    case null:
+      return;
+  }
+  unawaited(AppHaptics.success());
+}
+
 class _RecurringRow extends StatelessWidget {
   const _RecurringRow({
     required this.rule,
@@ -235,89 +523,69 @@ class _RecurringRow extends StatelessWidget {
   final LedgerState ledger;
   final DateTime now;
 
-  Future<void> _actions(BuildContext context) async {
-    final cubit = context.read<LedgerCubit>();
-    final action = await showGlassSheet<String>(
-      context,
-      title: rule.name,
-      builder: (sheetContext) => GroupedSection(
-        children: [
-          GroupedRow(
-            icon: AppIcons.paid,
-            title: 'Mark next payment as paid',
-            onTap: () => Navigator.of(sheetContext).pop('paid'),
-          ),
-          GroupedRow(
-            icon: AppIcons.skip,
-            title: 'Skip next payment',
-            onTap: () => Navigator.of(sheetContext).pop('skip'),
-          ),
-          GroupedRow(
-            icon: AppIcons.delete,
-            title: 'Stop and delete',
-            onTap: () => Navigator.of(sheetContext).pop('delete'),
-          ),
-        ],
-      ),
-    );
-    switch (action) {
-      case 'paid':
-        await cubit.markRecurringPaid(rule, paidAt: DateTime.now());
-      case 'skip':
-        await cubit.skipRecurring(rule);
-      case 'delete':
-        await cubit.deleteRecurring(rule.id);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final auto = rule.autoPost ? ', recorded automatically' : '';
+    final ended = rule.endsOn != null && rule.nextDue.isAfter(rule.endsOn!);
+    final when = ended ? 'cancelled' : dueLabelInline(rule.nextDue, now);
+    final auto = !ended && rule.autoPost ? ', recorded automatically' : '';
     return GroupedRow(
       leading: _ruleIcon(rule, ledger, context.appTheme),
       title: rule.name,
-      subtitle:
-          '${frequencyLabel(rule.frequency, rule.interval)}, '
-          '${dueLabel(rule.nextDue, now).toLowerCase()}$auto',
-      trailing: AmountText(
-        rule.type == TransactionType.expense ? -rule.amount : rule.amount,
-        colorBySign: true,
-        showPlusSign: true,
+      subtitle: '${frequencyLabel(rule.frequency, rule.interval)}, $when$auto',
+      trailing: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          AmountText(_signed(rule), colorBySign: !ended, showPlusSign: !ended),
+          if (!ended) _PriceChange(rule),
+        ],
       ),
-      onTap: () => _actions(context),
+      onTap: () => _showRuleActions(context, rule, now),
     );
   }
 }
 
-Future<void> showRecurringForm(BuildContext context) => showGlassSheet<void>(
+/// Adds a recurring payment, or edits [existing]. Changing an existing
+/// one's amount is remembered as a price change.
+Future<void> showRecurringForm(
+  BuildContext context, {
+  RecurringRule? existing,
+}) => showGlassSheet<void>(
   context,
-  title: 'Recurring payment',
-  builder: (_) => const _RecurringForm(),
+  title: existing == null ? 'Recurring payment' : 'Edit ${existing.name}',
+  builder: (_) => _RecurringForm(existing: existing),
 );
 
 class _RecurringForm extends StatefulWidget {
-  const _RecurringForm();
+  const _RecurringForm({this.existing});
+
+  final RecurringRule? existing;
 
   @override
   State<_RecurringForm> createState() => _RecurringFormState();
 }
 
 class _RecurringFormState extends State<_RecurringForm> {
-  TransactionType _type = TransactionType.expense;
-  RecurringFrequency _frequency = RecurringFrequency.monthly;
-  String _name = '';
-  String _amount = '';
-  String? _categoryId;
-  String? _walletId;
-  DateTime _firstDue = DateTime.now();
-  bool _autoPost = true;
+  late final RecurringRule? _existing = widget.existing;
+  late TransactionType _type = _existing?.type ?? TransactionType.expense;
+  late RecurringFrequency _frequency =
+      _existing?.frequency ?? RecurringFrequency.monthly;
+  late String _name = _existing?.name ?? '';
+  late String _amount = _existing?.amount.toInputString() ?? '';
+  late String? _categoryId = _existing?.categoryId;
+  late String? _walletId = _existing?.walletId;
+  late DateTime _nextDue = _existing?.nextDue ?? DateTime.now();
+  late bool _autoPost = _existing?.autoPost ?? true;
+  late bool _trial = _existing?.inTrial(DateTime.now()) ?? false;
   bool _showErrors = false;
   bool _saving = false;
 
-  Currency get _currency => context.read<CurrencyCubit>().state.currency;
+  Currency get _currency =>
+      _existing?.amount.currency ??
+      context.read<CurrencyCubit>().state.currency;
 
   String? get _nameError =>
-      _name.trim().isEmpty ? 'Name it, e.g. Rent or Netflix' : null;
+      _name.trim().isEmpty ? 'Name it, e.g. Netflix or Rent' : null;
 
   String? get _amountError {
     final amount = Money.tryParse(_amount, _currency);
@@ -338,17 +606,24 @@ class _RecurringFormState extends State<_RecurringForm> {
     final cubit = context.read<LedgerCubit>();
     final walletId =
         _walletId ?? (await cubit.ensureDefaultWallet(_currency)).id;
+    final first = DateTime(_nextDue.year, _nextDue.month, _nextDue.day, 9);
     await cubit.saveRecurring(
       RecurringRule(
-        id: const Uuid().v4(),
+        id: _existing?.id ?? const Uuid().v4(),
         name: _name.trim(),
         type: _type,
         amount: Money.tryParse(_amount, _currency)!,
         walletId: walletId,
         categoryId: _categoryId,
         frequency: _frequency,
-        nextDue: DateTime(_firstDue.year, _firstDue.month, _firstDue.day, 9),
+        interval: _existing?.interval ?? 1,
+        nextDue: first,
         autoPost: _autoPost,
+        endsOn: _existing?.endsOn,
+        // The trial ends when the first payment is taken.
+        trialEndsOn: _trial && _type == TransactionType.expense ? first : null,
+        previousAmount: _existing?.previousAmount,
+        priceChangedOn: _existing?.priceChangedOn,
       ),
     );
     // Anything already due is recorded straight away.
@@ -365,33 +640,60 @@ class _RecurringFormState extends State<_RecurringForm> {
         ledger.walletById(_walletId) ??
         (ledger.wallets.isEmpty ? null : ledger.wallets.first);
     final styles = context.textStyles;
+    final isExpense = _type == TransactionType.expense;
+
+    Widget toggle(
+      String title,
+      String subtitle,
+      bool value,
+      ValueChanged<bool> onChanged,
+    ) => MergeSemantics(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: styles.headline),
+                Text(subtitle, style: styles.footnote),
+              ],
+            ),
+          ),
+          Switch.adaptive(value: value, onChanged: onChanged),
+        ],
+      ),
+    );
 
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GlassSegmentedControl<TransactionType>(
-            segments: const [
-              (TransactionType.expense, 'Expense'),
-              (TransactionType.income, 'Income'),
-            ],
-            selected: _type,
-            onChanged: (t) => setState(() {
-              _type = t;
-              _categoryId = null;
-            }),
-          ),
-          const SizedBox(height: AppSpacing.md),
+          if (_existing == null) ...[
+            GlassSegmentedControl<TransactionType>(
+              segments: const [
+                (TransactionType.expense, 'Expense'),
+                (TransactionType.income, 'Income'),
+              ],
+              selected: _type,
+              onChanged: (t) => setState(() {
+                _type = t;
+                _categoryId = null;
+              }),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           AppTextField(
-            hint: 'Name, e.g. Rent, Netflix, Salary',
+            hint: 'Name, e.g. Netflix, Rent, Salary',
             maxLength: 40,
+            initialValue: _name,
             error: _showErrors ? _nameError : null,
             onChanged: (v) => setState(() => _name = v),
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
             hint: 'Amount (${_currency.code})',
+            initialValue: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textCapitalization: TextCapitalization.none,
             error: _showErrors ? _amountError : null,
@@ -441,33 +743,28 @@ class _RecurringFormState extends State<_RecurringForm> {
             selected: _frequency,
             onChanged: (f) => setState(() => _frequency = f),
           ),
+          if (isExpense) ...[
+            const SizedBox(height: AppSpacing.lg),
+            toggle(
+              'Free trial',
+              'Get a warning 3 days and 1 day before it starts charging.',
+              _trial,
+              (v) => setState(() => _trial = v),
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           DateField(
-            label: 'Next payment',
-            value: _firstDue,
-            onChanged: (d) => setState(() => _firstDue = d),
+            label: _trial && isExpense ? 'Trial ends' : 'Next payment',
+            value: _nextDue,
+            onChanged: (d) => setState(() => _nextDue = d),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Record automatically', style: styles.headline),
-                    Text(
-                      'Adds the transaction on its date. Turn off to '
-                      'confirm each payment yourself.',
-                      style: styles.footnote,
-                    ),
-                  ],
-                ),
-              ),
-              Switch.adaptive(
-                value: _autoPost,
-                onChanged: (v) => setState(() => _autoPost = v),
-              ),
-            ],
+          const SizedBox(height: AppSpacing.lg),
+          toggle(
+            'Record automatically',
+            'Adds it on the exact day it renews, even if the app was '
+                'closed. Turn off to confirm each payment yourself.',
+            _autoPost,
+            (v) => setState(() => _autoPost = v),
           ),
           const SizedBox(height: AppSpacing.xl),
           AppButton(

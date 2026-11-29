@@ -143,6 +143,9 @@ final class RecurringRule extends Equatable {
     this.interval = 1,
     this.autoPost = false,
     this.endsOn,
+    this.trialEndsOn,
+    this.previousAmount,
+    this.priceChangedOn,
   }) : assert(type != TransactionType.transfer, 'Transfers do not repeat.'),
        assert(interval >= 1, 'Interval is at least 1.');
 
@@ -167,6 +170,33 @@ final class RecurringRule extends Equatable {
   /// Last date it may occur; `null` repeats forever.
   final DateTime? endsOn;
 
+  /// When a free trial turns into the first charge, so the user can be
+  /// warned in time to cancel.
+  final DateTime? trialEndsOn;
+
+  /// What it cost before its last price change, and when that changed.
+  final Money? previousAmount;
+  final DateTime? priceChangedOn;
+
+  /// Still in a free trial at [now].
+  bool inTrial(DateTime now) =>
+      trialEndsOn != null && now.isBefore(trialEndsOn!);
+
+  /// The relative price change, e.g. 0.17 for 17% more; `null` if the
+  /// price never changed.
+  double? get priceChange {
+    final before = previousAmount;
+    if (before == null ||
+        before.minorUnits == 0 ||
+        before.currency != amount.currency) {
+      return null;
+    }
+    return (amount.minorUnits - before.minorUnits) / before.minorUnits;
+  }
+
+  /// Rough yearly cost.
+  int get yearlyMinorUnits => monthlyMinorUnits * 12;
+
   /// The due date after [from], following this rule's schedule. Monthly
   /// dates on the 29th–31st fall back to the month's last day.
   DateTime nextAfter(DateTime from) {
@@ -188,18 +218,31 @@ final class RecurringRule extends Equatable {
     RecurringFrequency.yearly => (amount.minorUnits / 12 / interval).round(),
   };
 
-  RecurringRule copyWith({DateTime? nextDue}) => RecurringRule(
+  RecurringRule copyWith({
+    DateTime? nextDue,
+    Money? amount,
+    DateTime? Function()? endsOn,
+    Money? Function()? previousAmount,
+    DateTime? Function()? priceChangedOn,
+  }) => RecurringRule(
     id: id,
     name: name,
     type: type,
-    amount: amount,
+    amount: amount ?? this.amount,
     walletId: walletId,
     categoryId: categoryId,
     frequency: frequency,
     interval: interval,
     nextDue: nextDue ?? this.nextDue,
     autoPost: autoPost,
-    endsOn: endsOn,
+    endsOn: endsOn != null ? endsOn() : this.endsOn,
+    trialEndsOn: trialEndsOn,
+    previousAmount: previousAmount != null
+        ? previousAmount()
+        : this.previousAmount,
+    priceChangedOn: priceChangedOn != null
+        ? priceChangedOn()
+        : this.priceChangedOn,
   );
 
   static DateTime _addMonths(DateTime from, int months, int preferredDay) {
@@ -231,6 +274,9 @@ final class RecurringRule extends Equatable {
     nextDue,
     autoPost,
     endsOn,
+    trialEndsOn,
+    previousAmount,
+    priceChangedOn,
   ];
 }
 
