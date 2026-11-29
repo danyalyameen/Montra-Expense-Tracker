@@ -12,6 +12,7 @@ final class AutoTrackStore {
   static const String _rules = 'autotrack_rules';
   static const String _review = 'autotrack_review';
   static const String _ids = 'autotrack_ids';
+  static const String _filled = 'autotrack_filled';
   static const String _balances = 'autotrack_balances';
 
   /// Recent auto-recorded ids kept, so a hand-entered twin is still found.
@@ -43,6 +44,11 @@ final class AutoTrackStore {
   /// Transaction id → merchant key, for payments waiting for a category.
   Map<String, String> get review => _map(_review);
   Future<void> saveReview(Map<String, String> v) => _writeMap(_review, v);
+
+  /// Transaction id → `learned:key` or `guessed:key`, for payments
+  /// Tilly filled in on its own, until the user checks them.
+  Map<String, String> get filled => _map(_filled);
+  Future<void> saveFilled(Map<String, String> v) => _writeMap(_filled, v);
 
   /// Wallet id → "minorUnits@isoTime" of the last balance a bank showed.
   Map<String, String> get balances => _map(_balances);

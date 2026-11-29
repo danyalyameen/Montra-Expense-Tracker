@@ -159,7 +159,7 @@ void main() {
   });
 
   group('languages', () {
-    final eur = Currency.eur;
+    const eur = Currency.eur;
     void expense(String text, int minor, String? merchant, [Currency? c]) {
       final p = parse(text, currency: c ?? eur);
       expect(p, isNotNull, reason: text);

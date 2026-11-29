@@ -68,7 +68,7 @@ void main() {
         packageName: 'co.uk.getmondo',
         appName: 'Monzo',
         title: '',
-        text: 'Paid £4.50 at Pret A Manger',
+        text: 'Paid £4.50 at Zorblax Ltd',
         postedAt: DateTime.now(),
       ),
     );
@@ -86,8 +86,8 @@ void main() {
       find.text('1 new payment from your bank needs a category'),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Pret A Manger'), findsOneWidget);
-    await tester.tap(find.text('Pret A Manger'));
+    expect(find.text('Zorblax Ltd'), findsOneWidget);
+    await tester.tap(find.text('Zorblax Ltd'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose category'));
     await tester.pumpAndSettle();

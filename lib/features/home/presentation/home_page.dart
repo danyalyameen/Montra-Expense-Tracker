@@ -465,10 +465,17 @@ class _ReviewBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final count = context.select<AutoTrackCubit, int>(
-      (c) => c.state.review.length,
+    final (needs, filled) = context.select<AutoTrackCubit, (int, int)>(
+      (c) => (c.state.review.length, c.state.filled.length),
     );
-    if (count == 0) return const SizedBox.shrink();
+    if (needs == 0 && filled == 0) return const SizedBox.shrink();
+    final message = needs > 0
+        ? (needs == 1
+              ? '1 new payment from your bank needs a category'
+              : '$needs new payments from your bank need a category')
+        : (filled == 1
+              ? 'Tilly filled in 1 payment for you. Check it'
+              : 'Tilly filled in $filled payments for you. Check them');
     final colors = context.colors;
     final styles = context.textStyles;
     return Padding(
@@ -486,9 +493,7 @@ class _ReviewBanner extends StatelessWidget {
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
-                  count == 1
-                      ? '1 new payment from your bank needs a category'
-                      : '$count new payments from your bank need a category',
+                  message,
                   style: styles.callout.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),

@@ -5,6 +5,7 @@ import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
+import 'package:expense_tracker/core/design_system/components/glass_segmented.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
@@ -20,12 +21,28 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Payments Tilly recorded on its own that still need a category. Picking
-/// one teaches Tilly that merchant, so next time it is filled in.
-class AutoTrackReviewPage extends StatelessWidget {
-  const AutoTrackReviewPage({super.key});
+enum ReviewTab { needsCategory, autoFilled }
 
-  Future<void> _pickCategory(BuildContext context, LedgerTransaction t) async {
+/// Payments Tilly recorded on its own. "Needs category": nothing to go on.
+/// "Auto-filled": Tilly chose the category (learned or guessed); a quick
+/// check confirms it, and a confirmed guess is remembered.
+class AutoTrackReviewPage extends StatefulWidget {
+  const AutoTrackReviewPage({super.key, this.initialTab});
+
+  final ReviewTab? initialTab;
+
+  @override
+  State<AutoTrackReviewPage> createState() => _AutoTrackReviewPageState();
+}
+
+class _AutoTrackReviewPageState extends State<AutoTrackReviewPage> {
+  late ReviewTab _tab =
+      widget.initialTab ??
+      (context.read<AutoTrackCubit>().state.review.isEmpty
+          ? ReviewTab.autoFilled
+          : ReviewTab.needsCategory);
+
+  Future<void> _pickCategory(LedgerTransaction t) async {
     final cubit = context.read<AutoTrackCubit>();
     final ledger = context.read<LedgerCubit>().state;
     final id = await showCategoryPicker(
@@ -34,21 +51,27 @@ class AutoTrackReviewPage extends StatelessWidget {
       selectedId: t.categoryId,
       type: t.type,
     );
-    if (id == null || !context.mounted) return;
+    if (id == null || !mounted) return;
     await cubit.categorize(t.id, categoryId: id);
-    if (context.mounted) AppToast.show(context, 'Saved. Tilly will remember');
+    if (mounted) AppToast.show(context, 'Saved. Tilly will remember');
   }
 
-  Future<void> _more(BuildContext context, LedgerTransaction t) async {
+  Future<void> _actions(LedgerTransaction t, {required bool filled}) async {
     final cubit = context.read<AutoTrackCubit>();
     final action = await showGlassSheet<String>(
       context,
       title: t.note,
       builder: (sheetContext) => GroupedSection(
         children: [
+          if (filled)
+            GroupedRow(
+              icon: AppIcons.check,
+              title: 'Looks right',
+              onTap: () => Navigator.of(sheetContext).pop('confirm'),
+            ),
           GroupedRow(
             icon: AppIcons.tag,
-            title: 'Choose category',
+            title: filled ? 'Change category' : 'Choose category',
             onTap: () => Navigator.of(sheetContext).pop('category'),
           ),
           GroupedRow(
@@ -56,11 +79,12 @@ class AutoTrackReviewPage extends StatelessWidget {
             title: 'Add a note',
             onTap: () => Navigator.of(sheetContext).pop('note'),
           ),
-          GroupedRow(
-            icon: AppIcons.check,
-            title: 'Keep as it is',
-            onTap: () => Navigator.of(sheetContext).pop('keep'),
-          ),
+          if (!filled)
+            GroupedRow(
+              icon: AppIcons.check,
+              title: 'Keep as it is',
+              onTap: () => Navigator.of(sheetContext).pop('keep'),
+            ),
           GroupedRow(
             icon: AppIcons.delete,
             title: 'Not a payment, delete it',
@@ -69,22 +93,24 @@ class AutoTrackReviewPage extends StatelessWidget {
         ],
       ),
     );
-    if (!context.mounted) return;
+    if (!mounted) return;
     switch (action) {
+      case 'confirm':
+        await cubit.confirm(t.id);
       case 'category':
-        await _pickCategory(context, t);
+        await _pickCategory(t);
       case 'note':
-        final note = await _askNote(context, t.note);
+        final note = await _askNote(t.note);
         if (note != null && note.isNotEmpty) await cubit.setNote(t.id, note);
       case 'keep':
         await cubit.keep(t.id);
       case 'discard':
         await cubit.discard(t.id);
-        if (context.mounted) AppToast.show(context, 'Deleted');
+        if (mounted) AppToast.show(context, 'Deleted');
     }
   }
 
-  Future<String?> _askNote(BuildContext context, String current) {
+  Future<String?> _askNote(String current) {
     var text = current;
     return showGlassSheet<String>(
       context,
@@ -112,26 +138,58 @@ class AutoTrackReviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final review = context.watch<AutoTrackCubit>().state.review;
+    final state = context.watch<AutoTrackCubit>().state;
     final ledger = context.watch<LedgerCubit>().state;
-    final items = ledger.transactions
-        .where((t) => review.containsKey(t.id))
-        .toList();
+    final needs = [
+      for (final t in ledger.transactions)
+        if (state.review.containsKey(t.id)) t,
+    ];
+    final filled = [
+      for (final t in ledger.transactions)
+        if (state.filled.containsKey(t.id)) t,
+    ];
+    final showFilled = _tab == ReviewTab.autoFilled;
+    final items = showFilled ? filled : needs;
     final styles = context.textStyles;
 
     return DetailScaffold(
       title: 'Review payments',
+      bottom: showFilled && filled.isNotEmpty
+          ? AppButton(
+              label: 'All look right',
+              icon: AppIcons.check,
+              expanded: true,
+              onPressed: () async {
+                await context.read<AutoTrackCubit>().confirmAll();
+                if (context.mounted) AppToast.show(context, 'All confirmed');
+              },
+            )
+          : null,
       children: [
+        GlassSegmentedControl<ReviewTab>(
+          segments: [
+            (ReviewTab.needsCategory, 'Needs category (${needs.length})'),
+            (ReviewTab.autoFilled, 'Auto-filled (${filled.length})'),
+          ],
+          selected: _tab,
+          onChanged: (t) => setState(() => _tab = t),
+        ),
+        const SizedBox(height: AppSpacing.lg),
         if (items.isEmpty)
-          const EmptyState(
+          EmptyState(
             icon: AppIcons.paid,
             title: 'All caught up',
-            message: 'New payments from your linked bank apps appear here.',
+            message: showFilled
+                ? 'Payments Tilly fills in on its own appear here for a '
+                      'quick check.'
+                : 'New payments from your linked bank apps appear here.',
           )
         else ...[
           Text(
-            'Tap a payment to choose its category or add a note. Tilly '
-            'remembers the category for that place next time.',
+            showFilled
+                ? 'Tilly chose these categories. Tap one to change it.'
+                : 'Tap a payment to choose its category or add a note. '
+                      'Tilly remembers the category for that place.',
             style: styles.subheadline,
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -140,11 +198,16 @@ class AutoTrackReviewPage extends StatelessWidget {
               for (final t in items)
                 GroupedRow(
                   key: ValueKey(t.id),
-                  leading: _leading(context, ledger, t),
+                  leading: _leading(ledger, t),
                   title: t.note,
-                  subtitle:
-                      '${ledger.categoryById(t.categoryId)?.name ?? 'No category'}'
-                      ' · ${DateFormat.MMMd().add_jm().format(t.occurredAt)}',
+                  subtitle: [
+                    ledger.categoryById(t.categoryId)?.name ?? 'No category',
+                    if (showFilled)
+                      (state.filled[t.id] ?? '').startsWith('guessed')
+                          ? 'guessed'
+                          : 'remembered',
+                    DateFormat.MMMd().add_jm().format(t.occurredAt),
+                  ].join(' · '),
                   trailing: t.type == TransactionType.income
                       ? AmountText(
                           t.amount,
@@ -152,7 +215,7 @@ class AutoTrackReviewPage extends StatelessWidget {
                           showPlusSign: true,
                         )
                       : AmountText(-t.amount, colorBySign: true),
-                  onTap: () => unawaited(_more(context, t)),
+                  onTap: () => unawaited(_actions(t, filled: showFilled)),
                 ),
             ],
           ),
@@ -161,11 +224,7 @@ class AutoTrackReviewPage extends StatelessWidget {
     );
   }
 
-  Widget _leading(
-    BuildContext context,
-    LedgerState ledger,
-    LedgerTransaction t,
-  ) {
+  Widget _leading(LedgerState ledger, LedgerTransaction t) {
     final c = ledger.categoryById(t.categoryId);
     return c == null
         ? CategoryTile(

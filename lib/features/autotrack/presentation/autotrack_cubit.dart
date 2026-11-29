@@ -38,6 +38,7 @@ final class AutoTrackState extends Equatable {
     this.hasAccess = false,
     this.links = const {},
     this.review = const {},
+    this.filled = const {},
     this.balances = const {},
   });
 
@@ -50,6 +51,10 @@ final class AutoTrackState extends Equatable {
   /// Auto-recorded transaction id → merchant key, waiting for a category.
   final Map<String, String> review;
 
+  /// Auto-recorded transaction id → how its category was filled in
+  /// (`learned:merchant` or `guessed:merchant`), until checked.
+  final Map<String, String> filled;
+
   /// Wallet id → the last balance its bank reported.
   final Map<String, ({int minor, DateTime at})> balances;
 
@@ -60,17 +65,26 @@ final class AutoTrackState extends Equatable {
     bool? hasAccess,
     Map<String, String>? links,
     Map<String, String>? review,
+    Map<String, String>? filled,
     Map<String, ({int minor, DateTime at})>? balances,
   }) => AutoTrackState(
     supported: supported ?? this.supported,
     hasAccess: hasAccess ?? this.hasAccess,
     links: links ?? this.links,
     review: review ?? this.review,
+    filled: filled ?? this.filled,
     balances: balances ?? this.balances,
   );
 
   @override
-  List<Object?> get props => [supported, hasAccess, links, review, balances];
+  List<Object?> get props => [
+    supported,
+    hasAccess,
+    links,
+    review,
+    filled,
+    balances,
+  ];
 }
 
 /// Records payments from linked bank apps' notifications into their
@@ -108,6 +122,7 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
     return state.copyWith(
       links: _store.links,
       review: _store.review,
+      filled: _store.filled,
       balances: balances,
     );
   }
@@ -147,10 +162,19 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
       autoIds: _store.autoIds.toSet(),
     );
     final review = {...state.review};
+    final filled = _pruned(state.filled);
     final balances = {...state.balances};
     for (final p in planned) {
       await _ledger.saveTransaction(p.transaction);
-      if (p.needsReview) review[p.transaction.id] = p.merchantKey ?? '';
+      final key = p.merchantKey ?? '';
+      switch (p.filledBy) {
+        case FilledBy.none:
+          review[p.transaction.id] = key;
+        case FilledBy.learned:
+          filled[p.transaction.id] = 'learned:$key';
+        case FilledBy.guessed:
+          filled[p.transaction.id] = 'guessed:$key';
+      }
       final reported = p.reportedBalance;
       if (reported != null) {
         final previous = balances[p.transaction.walletId];
@@ -165,12 +189,56 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
     }
     await _store.addAutoIds(planned.map((p) => p.transaction.id));
     await _store.saveReview(review);
+    await _store.saveFilled(filled);
     await _store.saveBalances({
       for (final e in balances.entries)
         e.key: '${e.value.minor}@${e.value.at.toIso8601String()}',
     });
-    if (!isClosed) emit(state.copyWith(review: review, balances: balances));
+    if (!isClosed) {
+      emit(state.copyWith(review: review, filled: filled, balances: balances));
+    }
     return planned.length;
+  }
+
+  /// How long an auto-filled payment waits to be checked.
+  static const Duration keepFilled = Duration(days: 14);
+
+  /// [filled] without payments that are gone or older than [keepFilled].
+  Map<String, String> _pruned(Map<String, String> filled) {
+    final since = DateTime.now().subtract(keepFilled);
+    final live = {
+      for (final t in _ledger.current.transactions)
+        if (t.occurredAt.isAfter(since)) t.id,
+    };
+    return {
+      for (final e in filled.entries)
+        if (live.contains(e.key)) e.key: e.value,
+    };
+  }
+
+  static String _keyOf(String? filledValue) {
+    if (filledValue == null) return '';
+    final i = filledValue.indexOf(':');
+    return i < 0 ? '' : filledValue.substring(i + 1);
+  }
+
+  /// The auto-filled category is right. A guess becomes a learned rule.
+  Future<void> confirm(String transactionId) => confirmAll([transactionId]);
+
+  Future<void> confirmAll([Iterable<String>? ids]) async {
+    final filled = {...state.filled};
+    final rules = {..._store.rules};
+    for (final id in [...(ids ?? filled.keys)]) {
+      final value = filled.remove(id);
+      final t = _ledger.current.transactions
+          .where((t) => t.id == id)
+          .firstOrNull;
+      final key = _keyOf(value);
+      if (t?.categoryId != null && key.isNotEmpty) rules[key] = t!.categoryId!;
+    }
+    await _store.saveRules(rules);
+    await _store.saveFilled(filled);
+    if (!isClosed) emit(state.copyWith(filled: filled));
   }
 
   Future<void> openAccessSettings() => _platform.openAccessSettings();
@@ -207,7 +275,9 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
         .where((t) => t.id == transactionId)
         .firstOrNull;
     final review = {...state.review};
-    final key = review.remove(transactionId);
+    final filled = {...state.filled};
+    final key =
+        review.remove(transactionId) ?? _keyOf(filled.remove(transactionId));
     if (t != null) {
       await _ledger.saveTransaction(
         LedgerTransaction(
@@ -222,12 +292,13 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
           receiptPath: t.receiptPath,
         ),
       );
-      if (key != null && key.isNotEmpty) {
+      if (key.isNotEmpty) {
         await _store.saveRules({..._store.rules, key: categoryId});
       }
     }
     await _store.saveReview(review);
-    if (!isClosed) emit(state.copyWith(review: review));
+    await _store.saveFilled(filled);
+    if (!isClosed) emit(state.copyWith(review: review, filled: filled));
   }
 
   /// Changes only the note of an auto-recorded payment.
@@ -254,8 +325,10 @@ class AutoTrackCubit extends Cubit<AutoTrackState> {
   /// Keeps the payment as it is and takes it off the review list.
   Future<void> keep(String transactionId) async {
     final review = {...state.review}..remove(transactionId);
+    final filled = {...state.filled}..remove(transactionId);
     await _store.saveReview(review);
-    if (!isClosed) emit(state.copyWith(review: review));
+    await _store.saveFilled(filled);
+    if (!isClosed) emit(state.copyWith(review: review, filled: filled));
   }
 
   /// Not a real payment: deletes it.

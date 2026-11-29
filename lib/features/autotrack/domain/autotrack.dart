@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/features/autotrack/domain/category_guesser.dart';
 import 'package:expense_tracker/features/autotrack/domain/payment_parser.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:uuid/uuid.dart';
@@ -93,12 +94,24 @@ const Set<String> knownFinanceApps = {
   'com.google.android.apps.walletnfcrel', // Google Wallet
 };
 
+/// How an auto-recorded payment got its category.
+enum FilledBy {
+  /// The user picked it for this merchant before.
+  learned,
+
+  /// Tilly guessed it from the merchant's name.
+  guessed,
+
+  /// Nothing to go on: the user should pick one.
+  none,
+}
+
 /// One payment worked out from a notification, ready to save.
 final class AutoTracked extends Equatable {
   const AutoTracked({
     required this.transaction,
     required this.merchantKey,
-    required this.needsReview,
+    required this.filledBy,
     this.reportedBalance,
   });
 
@@ -110,14 +123,16 @@ final class AutoTracked extends Equatable {
   /// The merchant, normalised, so a category chosen once applies next time.
   final String? merchantKey;
 
-  /// No learned category yet: the user should pick one.
-  final bool needsReview;
+  final FilledBy filledBy;
+
+  /// No category to go on: the user should pick one.
+  bool get needsReview => filledBy == FilledBy.none;
 
   @override
   List<Object?> get props => [
     transaction,
     merchantKey,
-    needsReview,
+    filledBy,
     reportedBalance,
   ];
 }
@@ -183,14 +198,20 @@ abstract final class AutoTrackPlanner {
       }
 
       final key = merchantKey(parsed.merchant);
+      bool usable(String? id) =>
+          id != null &&
+          ledger.categories.any((c) => c.id == id && c.type == parsed.type);
       final learned = key == null ? null : rules[key];
-      final category =
-          learned != null &&
-              ledger.categories.any(
-                (c) => c.id == learned && c.type == parsed.type,
-              )
-          ? learned
-          : _fallback(ledger, parsed.type);
+      final guessed = CategoryGuesser.guess(
+        type: parsed.type,
+        merchant: parsed.merchant,
+        text: '${n.title} ${n.text}',
+      );
+      final (category, filledBy) = usable(learned)
+          ? (learned, FilledBy.learned)
+          : usable(guessed)
+          ? (guessed, FilledBy.guessed)
+          : (_fallback(ledger, parsed.type), FilledBy.none);
       out.add(
         AutoTracked(
           transaction: LedgerTransaction(
@@ -203,7 +224,7 @@ abstract final class AutoTrackPlanner {
             occurredAt: n.postedAt,
           ),
           merchantKey: key,
-          needsReview: learned == null || category != learned,
+          filledBy: filledBy,
           reportedBalance: parsed.balance,
         ),
       );

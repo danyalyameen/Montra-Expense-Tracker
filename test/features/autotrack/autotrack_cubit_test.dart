@@ -60,15 +60,45 @@ void main() {
   });
 
   test('a captured spend is recorded in the linked wallet', () async {
-    platform.pending.add(note('Paid £4.50 at Pret A Manger'));
+    platform.pending.add(note('Paid £4.50 at Zorblax Ltd'));
     expect(await cubit.process(), 1);
     final t = ledger.current.transactions.single;
     expect(t.walletId, 'w1');
     expect(t.amount, const Money(450, Currency.gbp));
     expect(t.type, TransactionType.expense);
-    expect(t.note, 'Pret A Manger');
+    expect(t.note, 'Zorblax Ltd');
     expect(t.categoryId, 'other_expense');
     expect(cubit.state.review.keys, [t.id]);
+  });
+
+  test('a known brand is guessed and listed as auto-filled', () async {
+    platform.pending.add(note('Paid £4.50 at Pret A Manger'));
+    await cubit.process();
+    final t = ledger.current.transactions.single;
+    expect(t.categoryId, 'food');
+    expect(cubit.state.review, isEmpty);
+    expect(cubit.state.filled[t.id], startsWith('guessed'));
+  });
+
+  test('confirming a guess makes it a learned rule', () async {
+    platform.pending.add(note('Paid £4.50 at Pret A Manger'));
+    await cubit.process();
+    await cubit.confirmAll();
+    expect(cubit.state.filled, isEmpty);
+    expect(store.rules['pret a manger'], 'food');
+    platform.pending.add(note('Paid £3.10 at Pret A Manger', key: 'k2'));
+    await cubit.process();
+    expect(cubit.state.filled.values.single, startsWith('learned'));
+  });
+
+  test('changing an auto-filled category teaches the new one', () async {
+    platform.pending.add(note('Paid £30.00 at Amazon'));
+    await cubit.process();
+    final t = ledger.current.transactions.single;
+    expect(t.categoryId, 'shopping');
+    await cubit.categorize(t.id, categoryId: 'education');
+    expect(cubit.state.filled, isEmpty);
+    expect(store.rules['amazon'], 'education');
   });
 
   test('unlinked apps are ignored', () async {
@@ -112,7 +142,7 @@ void main() {
   });
 
   test('a category picked once is used for the merchant next time', () async {
-    platform.pending.add(note('Paid £4.50 at TESCO STORES 2041'));
+    platform.pending.add(note('Paid £4.50 at QUIBBLE STORES 2041'));
     await cubit.process();
     final first = ledger.current.transactions.single;
     await cubit.categorize(first.id, categoryId: 'food', note: 'Groceries');
@@ -120,13 +150,14 @@ void main() {
     expect(ledger.current.transactions.single.note, 'Groceries');
     expect(cubit.state.review, isEmpty);
 
-    platform.pending.add(note('Paid £9.10 at Tesco Stores 3310', key: 'k2'));
+    platform.pending.add(note('Paid £9.10 at Quibble Stores 3310', key: 'k2'));
     await cubit.process();
     final second = ledger.current.transactions.firstWhere(
       (t) => t.id != first.id,
     );
     expect(second.categoryId, 'food');
     expect(cubit.state.review, isEmpty);
+    expect(cubit.state.filled[second.id], startsWith('learned'));
   });
 
   test('income goes to an income category', () async {
@@ -149,7 +180,7 @@ void main() {
   });
 
   test('discard deletes a wrong one', () async {
-    platform.pending.add(note('Paid £4.50 at Pret'));
+    platform.pending.add(note('Paid £4.50 at Zorblax'));
     await cubit.process();
     final id = ledger.current.transactions.single.id;
     await cubit.discard(id);
