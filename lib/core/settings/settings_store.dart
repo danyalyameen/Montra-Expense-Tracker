@@ -14,6 +14,8 @@ abstract final class SettingsKeys {
   static const String billReminders = 'bill_reminders';
   static const String appLock = 'app_lock';
   static const String analytics = 'analytics';
+  static const String syncCursor = 'sync_cursor';
+  static const String syncLast = 'sync_last';
 
   /// Preferences carried in a backup. Reminders are left out: a restored
   /// phone has to grant notification permission again.
