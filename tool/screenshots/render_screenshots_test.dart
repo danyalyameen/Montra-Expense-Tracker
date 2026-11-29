@@ -109,6 +109,7 @@ Future<GlobalKey> _pumpApp(
   String country = 'PK',
   bool settle = true,
   bool demoData = true,
+  Map<String, String>? settings,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -121,7 +122,7 @@ Future<GlobalKey> _pumpApp(
       child: App(
         config: const AppConfig.local(),
         regionDetector: _FixedRegion(country),
-        settings: InMemorySettingsStore(),
+        settings: InMemorySettingsStore(settings),
         reminderScheduler: _NoReminders(),
         ledgerRepository: InMemoryLedgerRepository(
           seed: demoData ? demoLedger(DateTime.now()) : null,
@@ -209,6 +210,33 @@ void main() {
     await _capture(tester, key, '06_transaction_details');
   });
 
+  _screenshot('categories and lock', (tester) async {
+    var key = await _pumpApp(
+      tester,
+      size: const Size(390, 1500),
+      location: AppRoutes.categories,
+    );
+    await _capture(tester, key, '17_categories');
+
+    key = await _pumpApp(tester, size: phone, location: AppRoutes.categories);
+    await tester.tap(find.bySemanticsLabel('New category'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Chai');
+    await tester.tap(find.bySemanticsLabel('Icon coffee'));
+    await tester.tap(find.bySemanticsLabel('amber'));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '18_new_category');
+
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      settings: {'app_lock': 'true'},
+      settle: false,
+    );
+    await _capture(tester, key, '19_locked');
+  });
+
   _screenshot('edit and search', (tester) async {
     var key = await _pumpApp(
       tester,
@@ -254,7 +282,12 @@ void main() {
     await _capture(tester, key, '08_profile');
 
     key = await _pumpApp(tester, size: phone, location: AppRoutes.profile);
-    await tester.ensureVisible(find.text('Export data'));
+    await tester.scrollUntilVisible(
+      find.text('Export data'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export data'));
     await tester.pumpAndSettle();
