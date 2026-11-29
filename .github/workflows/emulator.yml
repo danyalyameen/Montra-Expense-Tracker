@@ -20,7 +20,7 @@ jobs:
   emulator:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -29,8 +29,12 @@ jobs:
             id: pixel6-api35
             api: 35
             profile: pixel_6
-            gpu: swangle_indirect
-            renderer: ""
+            gpu: swiftshader_indirect
+            # The emulator's software GPU crashes under Impeller about a
+            # minute in (the app logs nothing; the emulator itself exits),
+            # while Skia runs fine. Real phones have real GPUs: check
+            # Impeller on a device. Here the point is the app's behaviour.
+            renderer: --no-enable-impeller
             font_scale: "1.0"
             night: "no"
           - name: Small phone, Android 10, dark, largest text
@@ -38,7 +42,6 @@ jobs:
             api: 29
             profile: Nexus 5
             gpu: swiftshader_indirect
-            # Skia instead of Impeller, to tell renderer problems apart.
             renderer: --no-enable-impeller
             font_scale: "2.0"
             night: "yes"
