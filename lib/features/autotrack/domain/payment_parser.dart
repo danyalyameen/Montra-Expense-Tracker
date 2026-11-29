@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/features/autotrack/domain/bank_lexicon.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 
 /// A money movement read out of a bank or wallet app's notification.
@@ -42,7 +43,7 @@ abstract final class PaymentParser {
     final body = text.trim().isEmpty ? title : text;
     final all = '$title\n$body';
     final lower = all.toLowerCase();
-    if (_ignore.hasMatch(lower) || _promo.hasMatch(lower)) return null;
+    if (_ignore(lower) || _promo(lower)) return null;
 
     final amounts = _amounts(all, currency);
     if (amounts.isEmpty) return null;
@@ -88,113 +89,115 @@ abstract final class PaymentParser {
     );
   }
 
-  // Not payments: codes, marketing, failures, requests, reminders.
-  static final RegExp _ignore = RegExp(
-    r'\b(otp|one[- ]time|passcode|verification|verify|security code|'
-    r'log ?in|sign ?in|password|declined|failed|unsuccessful|insufficient|'
-    r'reversed|cancelled|canceled|requested|request from|requests|'
-    r'offer|promo|cashback offer|earn up to|win|reward points|'
-    r'due on|due date|statement is ready|minimum payment|reminder|'
-    r'scheduled for|will be taken|upcoming)\b|%',
-  );
+  /// Whole words or phrases from [words], in any letter case and any
+  /// alphabet ("płatność" is a word; "payment" in "payments" is not).
+  static RegExp _words(List<String> words) {
+    final sorted = [...words]..sort((a, b) => b.length.compareTo(a.length));
+    return RegExp(
+      '(?<![\\p{L}\\p{N}])(?:${sorted.map(RegExp.escape).join('|')})'
+      '(?![\\p{L}\\p{N}])',
+      unicode: true,
+      caseSensitive: false,
+    );
+  }
+
+  static String _alternation(List<String> words) => ([
+    ...words,
+  ]..sort((a, b) => b.length.compareTo(a.length))).map(RegExp.escape).join('|');
+
+  // Not payments: codes, failures, requests, reminders, percentages.
+  static final RegExp _ignoreWords = _words(BankLexicon.ignore);
+  static bool _ignore(String text) =>
+      text.contains('%') || _ignoreWords.hasMatch(text);
 
   // Marketing: what could happen, not what did. Banks send these from the
   // same app as real payments ("Get £20 when you invite a friend").
-  static final RegExp _promo = RegExp(
-    r'\b(could|might|up to|earn|win|chance|refer|referral|invite|'
-    r'friend|apply|eligible|pre-?approved|approved for|upgrade|premium|'
-    r'subscribe|trial|free|deal|deals|exclusive|limited time|bonus|'
-    r'reward|rewards|voucher|coupon|discount|sale|black friday|'
-    r'cyber monday|loan|borrow|credit limit|limit increase|overdraft|'
-    r'invest|investing|stocks|crypto|did you know|learn more|find out|'
-    r'tap to|don.t miss|last chance|new feature|now available|introducing|'
-    r'get paid early|switch|unlock|join|treat yourself|save money|'
-    r'save up|start saving|when you|if you|for just|only|per month|'
-    r'a month|/month|/mo\b|from just|starting at)\b'
-    // German, French, Spanish, Italian, Dutch.
-    r'|\b(gewinnen|angebot|rabatt|jetzt|gratis|kostenlos|offre|promo|'
-    r'gagnez|remise|oferta|descuento|gana|offerta|sconto|vinci|'
-    r'aanbieding|korting|winnen)\b',
-    unicode: true,
-  );
+  static final RegExp _promoWords = _words(BankLexicon.promo);
+  static bool _promo(String text) =>
+      _promoWords.hasMatch(text) || RegExp(r'/\s?mo(nth)?\b').hasMatch(text);
 
+  // "Balance: £1,234.56", "Kontostand ist 12,00 €", "saldo: 85 zł".
   static final RegExp _balanceWord = RegExp(
-    r'(balance|bal\.?|available|avl\.?)\s*(is|of|now|:)?\s*$',
+    '(?<![\\p{L}])(?:${_alternation(BankLexicon.balance)})\\.?'
+    '\\s*(?:\\p{L}{1,8}\\s*)?:?\\s*\$',
+    unicode: true,
+    caseSensitive: false,
   );
 
-  // Checked before the debit words: "paid you" and "sent you" are income.
-  static final RegExp _credit = RegExp(
-    r'\b(received|receive|deposit|deposited|credited|refund|refunded|'
-    r'paid you|sent you|incoming|salary|money in|added to your|'
-    r'top[- ]?up|topped up|you got|transfer from|from|'
-    // German, French, Spanish, Italian, Dutch.
-    r'gutschrift|eingang|erhalten|reçu|recu|recibido|recibida|ricevuto|'
-    r'ricevuti|ontvangen|bijschrijving|virement reçu)\b',
-    unicode: true,
-  );
-
-  static final RegExp _debit = RegExp(
-    r'\b(spent|spend|paid|payment|purchase|purchased|debited|debit|'
-    r'withdrawn|withdrawal|withdrew|charged|charge|sent|transfer to|'
-    r'money out|direct debit|standing order|card|transaction|at|'
-    r'zahlung|bezahlt|abbuchung|lastschrift|kartenzahlung|umsatz|'
-    r'paiement|achat|débit|debit|pago|compra|cargo|pagamento|acquisto|'
-    r'addebito|betaling|aankoop|afschrijving)\b',
-    unicode: true,
-  );
+  static final RegExp _credit = _words(BankLexicon.credit);
+  static final RegExp _strongCredit = _words(BankLexicon.strongCredit);
+  static final RegExp _debit = _words(BankLexicon.debit);
 
   static TransactionType? _direction(String lower, String body) {
     final credit = _credit.firstMatch(lower);
     final debit = _debit.firstMatch(lower);
     if (credit != null && debit != null) {
       // "paid you" / "sent you" always mean money in.
-      if (RegExp(r'\b(paid you|sent you|refund)').hasMatch(lower)) {
-        return TransactionType.income;
-      }
+      if (_strongCredit.hasMatch(lower)) return TransactionType.income;
       // Otherwise the stronger signal is the one that comes first.
       return credit.start < debit.start
           ? TransactionType.income
           : TransactionType.expense;
     }
-    if (credit != null) return TransactionType.income;
+    if (credit != null || _strongCredit.hasMatch(lower)) {
+      return TransactionType.income;
+    }
     if (debit != null) return TransactionType.expense;
     // Some apps show only "Pret A Manger" and "£4.50": a body that is
     // nothing but the amount (and maybe an emoji) is a spend.
     final rest = body
-        .replaceAll(RegExp(r'[£€$]|\b[A-Z]{3}\b|[\d.,\s]'), '')
+        .replaceAll(_amountPattern, '')
         .replaceAll(RegExp(r'[^\p{L}]', unicode: true), '');
     return rest.isEmpty ? TransactionType.expense : null;
   }
 
   static final RegExp _merchantAfter = RegExp(
-    r"\b(?:at|to|from|with|an|bei|von|chez|à|en|presso|da|bij|van)\s+([A-Za-z0-9&'’.\- ]{2,40}?)"
-    r'(?=\s+(?:on|using|via|for|with|card|ending|today|was|has|is)\b|'
-    r'[.,!:;\n(]|\s*$)',
+    '(?<![\\p{L}\\p{N}])'
+    '(${_alternation([...BankLexicon.payeeBefore, ...BankLexicon.payerBefore])})'
+    "\\s+([\\p{L}][\\p{L}\\p{N}&'’.\\- ]{1,39}?)"
+    '(?=\\s+(?:${_alternation(BankLexicon.afterName)})(?![\\p{L}\\p{N}])|'
+    '[.,!:;\\n(]|\\s*\$)',
+    unicode: true,
+    caseSensitive: false,
+  );
+
+  static final Set<String> _payerWords = BankLexicon.payerBefore.toSet();
+
+  // "Anna sent you €20", "Anna hat dir 20 € gesendet": the payer first.
+  static final RegExp _payerFirst = RegExp(
+    "^([\\p{L}][\\p{L}'’.\\- ]{1,30}?)\\s+"
+    '(?:${_alternation([
+      'sent you', 'paid you', 'hat dir', "t'a envoyé", 'vous a envoyé', //
+      'te ha enviado', 'te envió', 'ti ha inviato', 'heeft je', 'te enviou',
+      'wysłał', 'wysłała', 'skickade', 'har sendt', 'sendte', 'lähetti',
+      'ți-a trimis', 'vám poslal',
+    ])})',
+    unicode: true,
+    caseSensitive: false,
   );
 
   static String? _merchant(String body, TransactionType type) {
     for (final m in _merchantAfter.allMatches(body)) {
-      final name = _clean(m.group(1)!);
+      final name = _clean(m.group(2)!);
       if (name == null) continue;
-      final word = body.substring(m.start).split(' ').first.toLowerCase();
       // "from" names the payer of income; "to"/"at" the payee of a spend.
-      final payer = _payerWords.contains(word);
+      final payer = _payerWords.contains(m.group(1)!.toLowerCase());
       if (type == TransactionType.income && !payer) continue;
       if (type == TransactionType.expense && payer) continue;
       return name;
     }
-    // "Anna sent you €20" / "Anna paid you £5": the payer comes first.
     if (type == TransactionType.income) {
-      final m = RegExp(
-        r"^([A-Za-z][A-Za-z'’.\- ]{1,30}?)\s+(?:sent|paid) you",
-        caseSensitive: false,
-      ).firstMatch(body.trim());
+      final m = _payerFirst.firstMatch(body.trim());
       if (m != null) return _clean(m.group(1)!);
     }
     return null;
   }
 
-  static const Set<String> _payerWords = {'from', 'von', 'da', 'van'};
+  static final RegExp _genericTitle = RegExp(
+    '^(?:${_alternation(BankLexicon.genericTitles)})',
+    unicode: true,
+    caseSensitive: false,
+  );
 
   static String? _titleAsMerchant(String title, String appName, _Amount a) {
     final t = title.trim();
@@ -202,13 +205,7 @@ abstract final class PaymentParser {
       return null;
     }
     // A title that is itself the amount or a generic heading says nothing.
-    if (RegExp(r'\d').hasMatch(t)) return null;
-    if (RegExp(
-      r'^(payment|purchase|transaction|card|spent|money|notification|alert)',
-      caseSensitive: false,
-    ).hasMatch(t)) {
-      return null;
-    }
+    if (RegExp(r'\d').hasMatch(t) || _genericTitle.hasMatch(t)) return null;
     return _clean(t);
   }
 
@@ -226,7 +223,10 @@ abstract final class PaymentParser {
 
   // Amounts --------------------------------------------------------------
 
-  static const Map<String, String> _symbols = {'£': 'GBP', '€': 'EUR'};
+  static const Map<String, String> _symbols = {
+    '£': 'GBP', '€': 'EUR', 'zł': 'PLN', 'Kč': 'CZK', 'lei': 'RON', //
+    'Lei': 'RON', 'Ft': 'HUF',
+  };
   static const Set<String> _dollarCurrencies = {
     'USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'MXN', //
   };
@@ -237,9 +237,9 @@ abstract final class PaymentParser {
   static const Set<String> _kronaCurrencies = {'SEK', 'NOK', 'DKK', 'ISK'};
 
   static final RegExp _amountPattern = RegExp(
-    r'(?<pre>[£€$]|\b[A-Z]{3}\b|\bkr\.?|\bzł)?\s?'
+    r'(?<pre>[£€$]|\b[A-Z]{3}\b|\bkr\.?|zł|Kč|\blei\b|\bLei\b|\bFt\b)?\s?'
     r'(?<num>\d{1,3}(?:[,.\s’\x27]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)'
-    r'(?!\d)\s?(?<post>[£€$]|\b[A-Z]{3}\b|kr\b|zł)?',
+    r'(?!\d)\s?(?<post>[£€$]|\b[A-Z]{3}\b|kr\b\.?|zł|Kč|lei\b|Lei\b|Ft\b)?',
   );
 
   static List<_Amount> _amounts(String text, Currency wallet) {
@@ -273,7 +273,6 @@ abstract final class PaymentParser {
     if (m.toLowerCase() == 'kr') {
       return _kronaCurrencies.contains(wallet.code) ? wallet : _notCurrency;
     }
-    if (m == 'zł') return Currency.tryParse('PLN') ?? _notCurrency;
     final code = _symbols[m] ?? m;
     return Currency.tryParse(code) ?? _notCurrency;
   }
