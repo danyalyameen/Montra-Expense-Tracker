@@ -30,6 +30,7 @@ jobs:
             api: 35
             profile: pixel_6
             gpu: swangle_indirect
+            renderer: ""
             font_scale: "1.0"
             night: "no"
           - name: Small phone, Android 10, dark, largest text
@@ -37,6 +38,8 @@ jobs:
             api: 29
             profile: Nexus 5
             gpu: swiftshader_indirect
+            # Skia instead of Impeller, to tell renderer problems apart.
+            renderer: --no-enable-impeller
             font_scale: "2.0"
             night: "yes"
     steps:
@@ -84,7 +87,7 @@ jobs:
             nohup adb logcat -v time > screenshots/logcat.txt 2>&1 &
             adb shell settings put system font_scale ${{ matrix.font_scale }}
             adb shell cmd uimode night ${{ matrix.night }}
-            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_flow_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_flow_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk ${{ matrix.renderer }} || { echo "::group::logcat errors"; grep -E " [EF]/|FATAL|AndroidRuntime|lowmemorykiller|SIG(SEGV|ABRT)|Abort message|beginning of crash" screenshots/logcat.txt | tail -200; echo "::endgroup::"; echo "::group::host memory"; free -m; sudo dmesg | grep -iE "killed process|out of memory|oom" | tail -20; echo "::endgroup::"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()
