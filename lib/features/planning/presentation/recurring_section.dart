@@ -712,6 +712,7 @@ class _RecurringFormState extends State<_RecurringForm> {
                 context,
                 categories: ledger.categoriesFor(_type),
                 selectedId: _categoryId,
+                type: _type,
               );
               if (id != null) setState(() => _categoryId = id);
             },

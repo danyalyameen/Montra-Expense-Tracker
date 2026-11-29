@@ -59,6 +59,12 @@ final class LedgerState extends Equatable {
       if (category.type == type) category,
   ];
 
+  /// How many transactions, budgets and recurring payments use [id].
+  int categoryUses(String id) =>
+      snapshot.transactions.where((t) => t.categoryId == id).length +
+      snapshot.budgets.where((b) => b.categoryId == id).length +
+      snapshot.recurring.where((r) => r.categoryId == id).length;
+
   /// The [type]'s categories used most in the 60 days before [now], most
   /// used first: one-tap choices when adding a transaction.
   List<Category> frequentCategories(
@@ -448,6 +454,17 @@ class LedgerCubit extends Cubit<LedgerState> {
 
   /// Saves [rule]. A new amount on an existing rule is remembered as a
   /// price change, so quiet subscription price rises get noticed.
+  Future<void> saveCategory(Category category) =>
+      _repository.saveCategory(category);
+
+  /// Deletes an unused category. Returns `false`, deleting nothing, if
+  /// anything still uses it.
+  Future<bool> deleteCategory(String id) async {
+    if (state.categoryUses(id) > 0) return false;
+    await _repository.deleteCategory(id);
+    return true;
+  }
+
   /// Replaces every record with [snapshot] (restoring a backup).
   Future<void> replaceAll(LedgerSnapshot snapshot) =>
       _repository.replaceAll(snapshot);

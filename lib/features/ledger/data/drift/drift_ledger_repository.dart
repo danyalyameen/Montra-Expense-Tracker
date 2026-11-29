@@ -258,6 +258,11 @@ final class DriftLedgerRepository implements LedgerRepository {
       );
 
   @override
+  Future<void> deleteCategory(String id) => _write(
+    () => (_db.delete(_db.categories)..where((r) => r.id.equals(id))).go(),
+  );
+
+  @override
   Future<void> saveBudget(Budget b) => _write(() => _insertBudget(b));
 
   Future<void> _insertBudget(Budget b) => _db

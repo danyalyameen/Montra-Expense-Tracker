@@ -4,6 +4,7 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/planning/presentation/create_budget_page.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
+import 'package:expense_tracker/features/profile/presentation/categories_page.dart';
 import 'package:expense_tracker/features/profile/presentation/profile_page.dart';
 import 'package:expense_tracker/features/profile/presentation/wallets_page.dart';
 import 'package:expense_tracker/features/reports/presentation/report_page.dart';
@@ -26,6 +27,7 @@ abstract final class AppRoutes {
   static const String profile = '/profile';
   static const String wallets = '/profile/wallets';
   static const String currency = '/profile/currency';
+  static const String categories = '/profile/categories';
   static const String componentGallery = '/profile/gallery';
 
   static String planSection(PlanningSection section) =>
@@ -88,6 +90,10 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
                   GoRoute(
                     path: 'wallets',
                     builder: (context, state) => const WalletsPage(),
+                  ),
+                  GoRoute(
+                    path: 'categories',
+                    builder: (context, state) => const CategoriesPage(),
                   ),
                   GoRoute(
                     path: 'currency',

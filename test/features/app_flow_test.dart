@@ -326,6 +326,8 @@ void main() {
 
     testWidgets('appearance switches to dark', (tester) async {
       await tester.pumpApp(initialLocation: AppRoutes.profile);
+      await tester.ensureVisible(find.text('Appearance'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Dark'));

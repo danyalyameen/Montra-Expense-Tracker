@@ -148,6 +148,13 @@ class ProfilePage extends StatelessWidget {
               showChevron: true,
               onTap: () => context.push(AppRoutes.wallets),
             ),
+            GroupedRow(
+              icon: AppIcons.tag,
+              title: 'Categories',
+              subtitle: 'Add your own, rename or recolor them',
+              showChevron: true,
+              onTap: () => context.push(AppRoutes.categories),
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.xxl),

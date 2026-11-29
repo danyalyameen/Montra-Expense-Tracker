@@ -326,6 +326,7 @@ class _FormSheet extends StatelessWidget {
                       context,
                       categories: ledger.categoriesFor(state.type),
                       selectedId: state.categoryId,
+                      type: state.type,
                     );
                     if (id != null) cubit.categorySelected(id);
                   },

@@ -8,16 +8,20 @@ import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
+import 'package:expense_tracker/features/ledger/presentation/widgets/category_form.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/transaction_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Grid of categories for [type]; returns the chosen category id.
+/// Picks a category; with [type], the last choice creates a new one.
 Future<String?> showCategoryPicker(
   BuildContext context, {
   required List<Category> categories,
   String? selectedId,
-}) {
-  return showGlassSheet<String>(
+  TransactionType? type,
+}) async {
+  const newCategory = '\u0000new';
+  final picked = await showGlassSheet<String>(
     context,
     title: 'Category',
     builder: (sheetContext) => SingleChildScrollView(
@@ -39,12 +43,59 @@ Future<String?> showCategoryPicker(
                     onTap: () => Navigator.of(sheetContext).pop(category.id),
                   ),
                 ),
+              if (type != null)
+                SizedBox(
+                  width: width,
+                  child: _NewCategoryChoice(
+                    onTap: () => Navigator.of(sheetContext).pop(newCategory),
+                  ),
+                ),
             ],
           );
         },
       ),
     ),
   );
+  if (picked == newCategory) {
+    return type != null && context.mounted
+        ? showCategoryForm(context, type: type)
+        : null;
+  }
+  return picked;
+}
+
+class _NewCategoryChoice extends StatelessWidget {
+  const _NewCategoryChoice({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return PressableScale(
+      onPressed: onTap,
+      semanticLabel: 'New category',
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: colors.separator, width: 1.5),
+            ),
+            child: Icon(AppIcons.add, color: colors.accent),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'New',
+            textAlign: TextAlign.center,
+            style: context.textStyles.caption.copyWith(color: colors.accent),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _CategoryChoice extends StatelessWidget {

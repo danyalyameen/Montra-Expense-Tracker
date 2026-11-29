@@ -19,6 +19,7 @@ abstract interface class LedgerRepository {
 
   Future<void> saveWallet(Wallet wallet);
   Future<void> saveCategory(Category category);
+  Future<void> deleteCategory(String id);
 
   Future<void> saveBudget(Budget budget);
   Future<void> deleteBudget(String id);

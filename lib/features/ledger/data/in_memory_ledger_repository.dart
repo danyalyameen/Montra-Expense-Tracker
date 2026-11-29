@@ -44,6 +44,13 @@ final class InMemoryLedgerRepository implements LedgerRepository {
   Future<void> replaceAll(LedgerSnapshot snapshot) async => _emit(snapshot);
 
   @override
+  Future<void> deleteCategory(String id) async => _emit(
+    _snapshot.copyWith(
+      categories: _without(_snapshot.categories, (c) => c.id == id),
+    ),
+  );
+
+  @override
   Future<void> saveTransaction(LedgerTransaction t) async => _emit(
     _snapshot.copyWith(
       transactions: _upsert(_snapshot.transactions, t, (x) => x.id),
