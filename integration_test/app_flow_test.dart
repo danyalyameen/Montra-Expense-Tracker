@@ -20,6 +20,7 @@ void main() {
   }
 
   Future<void> shot(WidgetTester tester, String name) async {
+    debugPrint('walkthrough: $name'); // progress in the CI log
     await idle(tester, ms: 300);
     await binding.takeScreenshot(name);
   }
