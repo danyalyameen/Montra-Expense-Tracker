@@ -63,3 +63,20 @@ do $$ begin
   end;
 end $$;
 reset role;
+
+-- Signed-out callers can call none of the functions.
+set role anon;
+do $$
+begin
+  begin
+    perform public.is_pro('aaaaaaaa-0000-4000-8000-000000000001');
+    raise exception 'anon must not call is_pro';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.push_records('[]'::jsonb);
+    raise exception 'anon must not push';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
