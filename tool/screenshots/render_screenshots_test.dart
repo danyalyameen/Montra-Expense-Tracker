@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 import 'package:expense_tracker/app/app.dart';
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
+import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
@@ -402,6 +403,17 @@ void main() {
     await tester.tap(find.text('Turn on cloud sync'));
     await tester.pumpAndSettle();
     await _capture(tester, key, '23_sign_in');
+  });
+
+  _screenshot('toast', (tester) async {
+    final key = await _pumpApp(tester, size: phone);
+    AppToast.show(tester.element(find.text('Dashboard')), 'Expense saved');
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await _capture(tester, key, '25_toast');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
   });
 
   _screenshot('analytics question', (tester) async {

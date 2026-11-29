@@ -4,6 +4,7 @@ import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
+import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
@@ -80,9 +81,10 @@ class _CreateBudgetPageState extends State<CreateBudgetPage> {
         alertPercent: _alert ? _alertPercent.round() : null,
       ),
     );
-    if (mounted) context.track(AnalyticsEvent.budgetCreated);
-    unawaited(AppHaptics.success());
-    if (mounted) context.pop();
+    if (!mounted) return;
+    context.track(AnalyticsEvent.budgetCreated);
+    AppToast.show(context, 'Budget created');
+    context.pop();
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:expense_tracker/core/design_system/components/glass_controls.dar
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
 import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
+import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/feedback/celebration.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
@@ -124,7 +125,10 @@ class _AddTransactionView extends StatelessWidget {
     } else if (cubit.state.wasFirstTransaction) {
       Celebration.show(context);
     } else {
-      unawaited(AppHaptics.success());
+      AppToast.show(
+        context,
+        cubit.isEditing ? 'Changes saved' : '${cubit.state.type.label} saved',
+      );
     }
     context.pop();
   }

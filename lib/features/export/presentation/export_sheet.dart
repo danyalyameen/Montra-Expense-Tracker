@@ -4,6 +4,7 @@ import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
+import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
@@ -62,8 +63,10 @@ class _ExportSheetState extends State<_ExportSheet> {
       if (mounted) {
         context.track(AnalyticsEvent.csvExported, {'range': _range.name});
       }
-      unawaited(AppHaptics.success());
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        AppToast.show(context, 'Spreadsheet exported');
+        Navigator.of(context).pop();
+      }
     } on Object {
       if (!mounted) return;
       unawaited(AppHaptics.error());

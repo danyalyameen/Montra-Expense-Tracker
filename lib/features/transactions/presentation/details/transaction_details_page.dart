@@ -8,7 +8,7 @@ import 'package:expense_tracker/core/design_system/components/glass_controls.dar
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
-import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
+import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
@@ -75,8 +75,9 @@ class TransactionDetailsPage extends StatelessWidget {
     final receipts = context.read<ReceiptStore>();
     await ledger.deleteTransaction(id);
     if (receipt != null) await receipts.remove(receipt);
-    unawaited(AppHaptics.success());
-    if (context.mounted) context.pop();
+    if (!context.mounted) return;
+    AppToast.show(context, 'Transaction deleted');
+    context.pop();
   }
 
   @override

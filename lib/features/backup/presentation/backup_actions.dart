@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
+import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
@@ -38,8 +39,10 @@ Future<void> backUp(BuildContext context, {DateTime? now}) async {
       content: BackupCodec.encode(backup),
       mimeType: 'application/json',
     );
-    if (context.mounted) context.track(AnalyticsEvent.backupCreated);
-    unawaited(AppHaptics.success());
+    if (context.mounted) {
+      context.track(AnalyticsEvent.backupCreated);
+      AppToast.show(context, 'Backup saved');
+    }
   } on Object {
     if (context.mounted) {
       await _tell(context, 'Could not back up', 'Please try again.');
