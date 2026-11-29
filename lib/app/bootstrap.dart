@@ -10,6 +10,7 @@ import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/error_reporter.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/autotrack/data/autotrack_platform.dart';
+import 'package:expense_tracker/features/import/data/shared_files.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
@@ -63,6 +64,7 @@ Future<void> bootstrap() async {
       subscriptions: getIt<Subscriptions>(),
       cloud: getIt<CloudServices>(),
       autoTrack: MethodChannelAutoTrack(),
+      sharedFiles: MethodChannelSharedFiles(),
     ),
   );
 }

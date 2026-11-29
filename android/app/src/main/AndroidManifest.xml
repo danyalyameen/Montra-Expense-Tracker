@@ -32,6 +32,42 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Bank statements shared with Tilly, or opened with it, go to
+                 Import. The app does not use deep links, so Flutter must not
+                 treat a file's content:// address as a route. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/csv"/>
+                <data android:mimeType="text/comma-separated-values"/>
+                <data android:mimeType="application/csv"/>
+                <data android:mimeType="text/plain"/>
+                <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                <data android:mimeType="application/vnd.ms-excel"/>
+                <data android:mimeType="application/x-ofx"/>
+                <data android:mimeType="application/vnd.intu.qfx"/>
+                <data android:mimeType="application/x-qfx"/>
+                <data android:mimeType="application/x-qif"/>
+                <data android:mimeType="application/qif"/>
+                <data android:mimeType="application/octet-stream"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/csv"/>
+                <data android:mimeType="text/comma-separated-values"/>
+                <data android:mimeType="application/csv"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                <data android:mimeType="application/x-ofx"/>
+                <data android:mimeType="application/vnd.intu.qfx"/>
+                <data android:mimeType="application/x-qfx"/>
+                <data android:mimeType="application/x-qif"/>
+                <data android:mimeType="application/qif"/>
+            </intent-filter>
         </activity>
         <!-- Automatic tracking: reads notifications only from the bank and
              wallet apps the user links, after they grant notification access

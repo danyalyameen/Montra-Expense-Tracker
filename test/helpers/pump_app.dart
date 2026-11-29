@@ -15,6 +15,7 @@ import 'package:expense_tracker/core/security/device_auth.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/autotrack/data/autotrack_platform.dart';
+import 'package:expense_tracker/features/import/data/shared_files.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
@@ -97,6 +98,7 @@ extension PumpApp on WidgetTester {
     Subscriptions? subscriptions,
     CloudServices cloud = const CloudServices.none(),
     AutoTrackPlatform autoTrack = const UnsupportedAutoTrack(),
+    SharedFiles sharedFiles = const NoSharedFiles(),
 
     /// Shows the first-launch analytics question; otherwise it counts as
     /// already answered (Deny) so it does not cover the screen under test.
@@ -130,6 +132,7 @@ extension PumpApp on WidgetTester {
         subscriptions: subscriptions ?? FakeSubscriptions(),
         cloud: cloud,
         autoTrack: autoTrack,
+        sharedFiles: sharedFiles,
       ),
     );
     if (settle) {

@@ -22,7 +22,9 @@ import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
 import 'package:expense_tracker/features/autotrack/presentation/autotrack_runner.dart';
 import 'package:expense_tracker/features/import/data/pdfrx_text_reader.dart';
+import 'package:expense_tracker/features/import/data/shared_files.dart';
 import 'package:expense_tracker/features/import/domain/statement_reader.dart';
+import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
@@ -61,6 +63,7 @@ class App extends StatefulWidget {
     this.showLogoIntro = false,
     this.autoTrack = const UnsupportedAutoTrack(),
     this.pdfText = const PdfrxTextReader(),
+    this.sharedFiles = const NoSharedFiles(),
     super.key,
   });
 
@@ -82,6 +85,9 @@ class App extends StatefulWidget {
 
   /// Reads PDF statements for import.
   final PdfTextReader pdfText;
+
+  /// Statement files shared with Tilly from other apps.
+  final SharedFiles sharedFiles;
 
   /// The logo animation on a cold start (off in tests).
   final bool showLogoIntro;
@@ -112,12 +118,24 @@ class _AppState extends State<App> {
       }
     });
     unawaited(_setUpShortcuts());
+    // A statement shared with Tilly (an email attachment) opens Import.
+    unawaited(_openSharedFile());
+    _sharedFiles = widget.sharedFiles.incoming.listen(
+      (_) => unawaited(_openSharedFile()),
+    );
     unawaited(widget.analytics.track(AnalyticsEvent.appOpened));
     // Screen views by route pattern ("/transaction/:id"), never with ids.
     _router.routerDelegate.addListener(_trackScreen);
   }
 
   String? _lastScreen;
+  late final StreamSubscription<void> _sharedFiles;
+
+  Future<void> _openSharedFile() async {
+    final file = await widget.sharedFiles.take();
+    if (file == null || !mounted) return;
+    unawaited(_router.push(ImportPage.route, extra: file));
+  }
 
   /// Set by the auto-track provider once it exists.
   bool Function() _autoTrackHasItems = () => false;
@@ -155,6 +173,7 @@ class _AppState extends State<App> {
   @override
   void dispose() {
     unawaited(_reminderTaps.cancel());
+    unawaited(_sharedFiles.cancel());
     _router.routerDelegate.removeListener(_trackScreen);
     _router.dispose();
     super.dispose();

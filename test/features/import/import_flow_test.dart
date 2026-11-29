@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/features/import/data/shared_files.dart';
 import 'package:expense_tracker/features/import/domain/import_planner.dart';
 import 'package:expense_tracker/features/import/domain/statement_parser.dart';
+import 'package:expense_tracker/features/import/domain/statement_reader.dart';
 import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
@@ -61,6 +66,25 @@ void main() {
     expect(find.text('Review payments'), findsOneWidget);
   });
 
+  testWidgets('a statement shared from another app opens Import', (
+    tester,
+  ) async {
+    await tester.pumpApp(
+      ledger: const LedgerSnapshot(
+        wallets: [wallet],
+        categories: defaultCategories,
+      ),
+      sharedFiles: _Shared(
+        StatementFile(
+          name: 'nov.csv',
+          bytes: Uint8List.fromList(utf8.encode(csv)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3 new from your CSV file'), findsOneWidget);
+  });
+
   test('importing the same file again adds nothing', () {
     final rows = StatementParser.parse(csv, Currency.gbp).rows;
     const empty = LedgerSnapshot(
@@ -113,4 +137,19 @@ void main() {
     expect(plan.items, hasLength(2));
     expect(plan.duplicates, 1);
   });
+}
+
+final class _Shared implements SharedFiles {
+  _Shared(this.file);
+  StatementFile? file;
+
+  @override
+  Future<StatementFile?> take() async {
+    final f = file;
+    file = null;
+    return f;
+  }
+
+  @override
+  Stream<void> get incoming => const Stream.empty();
 }

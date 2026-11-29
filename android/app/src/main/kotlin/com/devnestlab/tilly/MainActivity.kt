@@ -11,11 +11,15 @@ import java.util.Locale
 // A FragmentActivity so the fingerprint / face prompt (local_auth) can show.
 class MainActivity : FlutterFragmentActivity() {
     private var autoTrack: AutoTrackChannel? = null
+    private var sharedFiles: SharedFileChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         autoTrack = AutoTrackChannel(this, flutterEngine.dartExecutor.binaryMessenger).also {
             it.launchRoute = intent?.getStringExtra(PaymentListenerService.EXTRA_ROUTE)
+        }
+        sharedFiles = SharedFileChannel(this, flutterEngine.dartExecutor.binaryMessenger).also {
+            it.handle(intent, notify = false)
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app/region")
             .setMethodCallHandler { call, result ->
@@ -43,6 +47,7 @@ class MainActivity : FlutterFragmentActivity() {
         intent.getStringExtra(PaymentListenerService.EXTRA_ROUTE)?.let {
             autoTrack?.openRoute(it)
         }
+        sharedFiles?.handle(intent, notify = true)
     }
 
     /**
