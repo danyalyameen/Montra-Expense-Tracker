@@ -18,7 +18,9 @@ import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/pickers.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/transaction_widgets.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
+import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:expense_tracker/features/transactions/presentation/add/add_transaction_cubit.dart';
+import 'package:expense_tracker/features/transactions/presentation/receipt_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -52,6 +54,7 @@ class AddTransactionPage extends StatelessWidget {
         currency: () => context.read<CurrencyCubit>().state.currency,
         existing: existing,
         template: template,
+        receipts: context.read<ReceiptStore>(),
       ),
       child: const _AddTransactionView(),
     );
@@ -376,6 +379,11 @@ class _FormSheet extends StatelessWidget {
                 value: state.occurredAt ?? DateTime.now(),
                 lastDate: DateTime.now().add(const Duration(days: 365)),
                 onChanged: cubit.dateSelected,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ReceiptField(
+                path: state.receiptPath,
+                onChanged: cubit.receiptChanged,
               ),
               const SizedBox(height: AppSpacing.xxl),
               AppButton(

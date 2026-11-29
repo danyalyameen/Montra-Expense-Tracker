@@ -21,6 +21,7 @@ import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart'
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -37,6 +38,7 @@ class App extends StatefulWidget {
     this.initialLocation = AppRoutes.home,
     this.fileSharer = const SharePlusFileSharer(),
     this.deviceAuth = const LocalDeviceAuth(),
+    this.receipts = const DeviceReceiptStore(),
     super.key,
   });
 
@@ -48,6 +50,7 @@ class App extends StatefulWidget {
   final String initialLocation;
   final FileSharer fileSharer;
   final DeviceAuth deviceAuth;
+  final ReceiptStore receipts;
 
   @override
   State<App> createState() => _AppState();
@@ -104,6 +107,7 @@ class _AppState extends State<App> {
         RepositoryProvider.value(value: widget.config),
         RepositoryProvider.value(value: widget.fileSharer),
         RepositoryProvider.value(value: widget.settings),
+        RepositoryProvider.value(value: widget.receipts),
       ],
       child: MultiBlocProvider(
         providers: [

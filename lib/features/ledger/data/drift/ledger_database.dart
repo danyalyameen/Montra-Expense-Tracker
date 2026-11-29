@@ -44,6 +44,8 @@ class Transactions extends Table {
   TextColumn get categoryId => text().nullable()();
   TextColumn get note => text().withDefault(const Constant(''))();
   DateTimeColumn get occurredAt => dateTime()();
+  // Added in schema 3.
+  TextColumn get receiptPath => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -168,7 +170,7 @@ class LedgerDatabase extends _$LedgerDatabase {
 
   /// Bump on every schema change and add a step to [migration].
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -193,6 +195,10 @@ class LedgerDatabase extends _$LedgerDatabase {
         await m.addColumn(recurringRules, recurringRules.trialEndsOn);
         await m.addColumn(recurringRules, recurringRules.previousAmountMinor);
         await m.addColumn(recurringRules, recurringRules.priceChangedOn);
+      }
+      if (from < 3) {
+        // Receipt photos on transactions.
+        await m.addColumn(transactions, transactions.receiptPath);
       }
     },
   );

@@ -16,6 +16,7 @@ import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
+import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,6 +86,7 @@ extension PumpApp on WidgetTester {
     ReminderScheduler? reminderScheduler,
     SettingsStore? settings,
     DeviceAuth deviceAuth = const FakeDeviceAuth(),
+    ReceiptStore? receipts,
 
     /// Pages with endless animations (skeleton shimmer) never settle; pass
     /// `false` and pump frames manually instead.
@@ -105,6 +107,7 @@ extension PumpApp on WidgetTester {
         fileSharer: fileSharer,
         reminderScheduler: reminderScheduler ?? FakeReminderScheduler(),
         deviceAuth: deviceAuth,
+        receipts: receipts ?? FakeReceiptStore(),
       ),
     );
     if (settle) {
@@ -202,4 +205,26 @@ class FakeDeviceAuth implements DeviceAuth {
 
   @override
   Future<bool> authenticate(String reason) async => passes;
+}
+
+/// Receipts kept in memory: picking returns [nextPick].
+class FakeReceiptStore implements ReceiptStore {
+  FakeReceiptStore({this.nextPick = '/tmp/picked.jpg'});
+
+  String? nextPick;
+  final List<String> kept = [];
+  final List<String> removed = [];
+
+  @override
+  Future<String?> pick(ReceiptSource source) async => nextPick;
+
+  @override
+  Future<String> keep(String tempPath, String id) async {
+    final path = '/receipts/$id-${kept.length}.jpg';
+    kept.add(path);
+    return path;
+  }
+
+  @override
+  Future<void> remove(String path) async => removed.add(path);
 }

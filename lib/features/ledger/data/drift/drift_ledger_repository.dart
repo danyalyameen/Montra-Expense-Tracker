@@ -123,6 +123,7 @@ final class DriftLedgerRepository implements LedgerRepository {
               categoryId: r.categoryId,
               note: r.note,
               occurredAt: r.occurredAt,
+              receiptPath: r.receiptPath,
             ),
         ],
         budgets: [
@@ -219,6 +220,7 @@ final class DriftLedgerRepository implements LedgerRepository {
           categoryId: Value(t.categoryId),
           note: Value(t.note),
           occurredAt: t.occurredAt,
+          receiptPath: Value(t.receiptPath),
         ),
       );
 

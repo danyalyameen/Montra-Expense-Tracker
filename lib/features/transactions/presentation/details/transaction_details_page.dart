@@ -7,6 +7,7 @@ import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
 import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
+import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
@@ -16,6 +17,8 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/transaction_widgets.dart';
+import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
+import 'package:expense_tracker/features/transactions/presentation/receipt_widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -68,7 +71,10 @@ class TransactionDetailsPage extends StatelessWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
+    final receipt = ledger.state.transactionById(id)?.receiptPath;
+    final receipts = context.read<ReceiptStore>();
     await ledger.deleteTransaction(id);
+    if (receipt != null) await receipts.remove(receipt);
     unawaited(AppHaptics.success());
     if (context.mounted) context.pop();
   }
@@ -213,6 +219,19 @@ class TransactionDetailsPage extends StatelessWidget {
                           : context.colors.label,
                     ),
                   ),
+                  if (t.receiptPath case final receipt?) ...[
+                    const SizedBox(height: AppSpacing.xl),
+                    Text('Receipt', style: styles.headline),
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: PressableScale(
+                        onPressed: () => showReceipt(context, receipt),
+                        semanticLabel: 'Open receipt',
+                        child: ReceiptThumbnail(path: receipt, size: 120),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.xxl),
                   Row(
                     children: [

@@ -228,7 +228,7 @@ class ProfilePage extends StatelessWidget {
             GroupedRow(
               icon: AppIcons.backup,
               title: 'Back up',
-              subtitle: 'Save everything to one file, for a new phone',
+              subtitle: 'Everything but receipt photos, in one file',
               showChevron: true,
               onTap: () => backUp(context),
             ),

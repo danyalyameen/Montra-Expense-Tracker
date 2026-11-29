@@ -841,6 +841,17 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _receiptPathMeta = const VerificationMeta(
+    'receiptPath',
+  );
+  @override
+  late final GeneratedColumn<String> receiptPath = GeneratedColumn<String>(
+    'receipt_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -852,6 +863,7 @@ class $TransactionsTable extends Transactions
     categoryId,
     note,
     occurredAt,
+    receiptPath,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -926,6 +938,15 @@ class $TransactionsTable extends Transactions
     } else if (isInserting) {
       context.missing(_occurredAtMeta);
     }
+    if (data.containsKey('receipt_path')) {
+      context.handle(
+        _receiptPathMeta,
+        receiptPath.isAcceptableOrUnknown(
+          data['receipt_path']!,
+          _receiptPathMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -973,6 +994,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.dateTime,
         data['${effectivePrefix}occurred_at'],
       )!,
+      receiptPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}receipt_path'],
+      ),
     );
   }
 
@@ -995,6 +1020,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   final String? categoryId;
   final String note;
   final DateTime occurredAt;
+  final String? receiptPath;
   const TransactionRow({
     required this.id,
     required this.type,
@@ -1005,6 +1031,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     this.categoryId,
     required this.note,
     required this.occurredAt,
+    this.receiptPath,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1026,6 +1053,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     }
     map['note'] = Variable<String>(note);
     map['occurred_at'] = Variable<DateTime>(occurredAt);
+    if (!nullToAbsent || receiptPath != null) {
+      map['receipt_path'] = Variable<String>(receiptPath);
+    }
     return map;
   }
 
@@ -1044,6 +1074,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           : Value(categoryId),
       note: Value(note),
       occurredAt: Value(occurredAt),
+      receiptPath: receiptPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptPath),
     );
   }
 
@@ -1064,6 +1097,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       note: serializer.fromJson<String>(json['note']),
       occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
+      receiptPath: serializer.fromJson<String?>(json['receiptPath']),
     );
   }
   @override
@@ -1081,6 +1115,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       'categoryId': serializer.toJson<String?>(categoryId),
       'note': serializer.toJson<String>(note),
       'occurredAt': serializer.toJson<DateTime>(occurredAt),
+      'receiptPath': serializer.toJson<String?>(receiptPath),
     };
   }
 
@@ -1094,6 +1129,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     Value<String?> categoryId = const Value.absent(),
     String? note,
     DateTime? occurredAt,
+    Value<String?> receiptPath = const Value.absent(),
   }) => TransactionRow(
     id: id ?? this.id,
     type: type ?? this.type,
@@ -1104,6 +1140,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     note: note ?? this.note,
     occurredAt: occurredAt ?? this.occurredAt,
+    receiptPath: receiptPath.present ? receiptPath.value : this.receiptPath,
   );
   TransactionRow copyWithCompanion(TransactionsCompanion data) {
     return TransactionRow(
@@ -1124,6 +1161,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       occurredAt: data.occurredAt.present
           ? data.occurredAt.value
           : this.occurredAt,
+      receiptPath: data.receiptPath.present
+          ? data.receiptPath.value
+          : this.receiptPath,
     );
   }
 
@@ -1138,7 +1178,8 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ..write('toWalletId: $toWalletId, ')
           ..write('categoryId: $categoryId, ')
           ..write('note: $note, ')
-          ..write('occurredAt: $occurredAt')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('receiptPath: $receiptPath')
           ..write(')'))
         .toString();
   }
@@ -1154,6 +1195,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     categoryId,
     note,
     occurredAt,
+    receiptPath,
   );
   @override
   bool operator ==(Object other) =>
@@ -1167,7 +1209,8 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           other.toWalletId == this.toWalletId &&
           other.categoryId == this.categoryId &&
           other.note == this.note &&
-          other.occurredAt == this.occurredAt);
+          other.occurredAt == this.occurredAt &&
+          other.receiptPath == this.receiptPath);
 }
 
 class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
@@ -1180,6 +1223,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   final Value<String?> categoryId;
   final Value<String> note;
   final Value<DateTime> occurredAt;
+  final Value<String?> receiptPath;
   final Value<int> rowid;
   const TransactionsCompanion({
     this.id = const Value.absent(),
@@ -1191,6 +1235,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     this.categoryId = const Value.absent(),
     this.note = const Value.absent(),
     this.occurredAt = const Value.absent(),
+    this.receiptPath = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TransactionsCompanion.insert({
@@ -1203,6 +1248,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     this.categoryId = const Value.absent(),
     this.note = const Value.absent(),
     required DateTime occurredAt,
+    this.receiptPath = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        type = Value(type),
@@ -1220,6 +1266,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Expression<String>? categoryId,
     Expression<String>? note,
     Expression<DateTime>? occurredAt,
+    Expression<String>? receiptPath,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1232,6 +1279,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
       if (categoryId != null) 'category_id': categoryId,
       if (note != null) 'note': note,
       if (occurredAt != null) 'occurred_at': occurredAt,
+      if (receiptPath != null) 'receipt_path': receiptPath,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1246,6 +1294,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Value<String?>? categoryId,
     Value<String>? note,
     Value<DateTime>? occurredAt,
+    Value<String?>? receiptPath,
     Value<int>? rowid,
   }) {
     return TransactionsCompanion(
@@ -1258,6 +1307,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
       categoryId: categoryId ?? this.categoryId,
       note: note ?? this.note,
       occurredAt: occurredAt ?? this.occurredAt,
+      receiptPath: receiptPath ?? this.receiptPath,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1294,6 +1344,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     if (occurredAt.present) {
       map['occurred_at'] = Variable<DateTime>(occurredAt.value);
     }
+    if (receiptPath.present) {
+      map['receipt_path'] = Variable<String>(receiptPath.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1312,6 +1365,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
           ..write('categoryId: $categoryId, ')
           ..write('note: $note, ')
           ..write('occurredAt: $occurredAt, ')
+          ..write('receiptPath: $receiptPath, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5080,6 +5134,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String?> categoryId,
       Value<String> note,
       required DateTime occurredAt,
+      Value<String?> receiptPath,
       Value<int> rowid,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
@@ -5093,6 +5148,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String?> categoryId,
       Value<String> note,
       Value<DateTime> occurredAt,
+      Value<String?> receiptPath,
       Value<int> rowid,
     });
 
@@ -5150,6 +5206,11 @@ class $$TransactionsTableFilterComposer
     column: $table.occurredAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get receiptPath => $composableBuilder(
+    column: $table.receiptPath,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$TransactionsTableOrderingComposer
@@ -5205,6 +5266,11 @@ class $$TransactionsTableOrderingComposer
     column: $table.occurredAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get receiptPath => $composableBuilder(
+    column: $table.receiptPath,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TransactionsTableAnnotationComposer
@@ -5248,6 +5314,11 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
     column: $table.occurredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get receiptPath => $composableBuilder(
+    column: $table.receiptPath,
     builder: (column) => column,
   );
 }
@@ -5296,6 +5367,7 @@ class $$TransactionsTableTableManager
                 Value<String?> categoryId = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<DateTime> occurredAt = const Value.absent(),
+                Value<String?> receiptPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionsCompanion(
                 id: id,
@@ -5307,6 +5379,7 @@ class $$TransactionsTableTableManager
                 categoryId: categoryId,
                 note: note,
                 occurredAt: occurredAt,
+                receiptPath: receiptPath,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5320,6 +5393,7 @@ class $$TransactionsTableTableManager
                 Value<String?> categoryId = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 required DateTime occurredAt,
+                Value<String?> receiptPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 id: id,
@@ -5331,6 +5405,7 @@ class $$TransactionsTableTableManager
                 categoryId: categoryId,
                 note: note,
                 occurredAt: occurredAt,
+                receiptPath: receiptPath,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

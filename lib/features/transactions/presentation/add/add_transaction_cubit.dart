@@ -5,6 +5,7 @@ import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
+import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
@@ -19,6 +20,7 @@ final class AddTransactionState extends Equatable {
     this.toWalletId,
     this.note = '',
     this.occurredAt,
+    this.receiptPath,
     this.status = SaveStatus.editing,
     this.showErrors = false,
     this.wasFirstTransaction = false,
@@ -33,6 +35,9 @@ final class AddTransactionState extends Equatable {
 
   /// When it happened; `null` means "now", decided at the moment of saving.
   final DateTime? occurredAt;
+
+  /// The receipt photo: the kept one when editing, or a just-picked one.
+  final String? receiptPath;
   final SaveStatus status;
 
   /// Errors appear only after the first attempt to save.
@@ -48,6 +53,7 @@ final class AddTransactionState extends Equatable {
     String? Function()? toWalletId,
     String? note,
     DateTime? occurredAt,
+    String? Function()? receiptPath,
     SaveStatus? status,
     bool? showErrors,
     bool? wasFirstTransaction,
@@ -59,6 +65,7 @@ final class AddTransactionState extends Equatable {
     toWalletId: toWalletId != null ? toWalletId() : this.toWalletId,
     note: note ?? this.note,
     occurredAt: occurredAt ?? this.occurredAt,
+    receiptPath: receiptPath != null ? receiptPath() : this.receiptPath,
     status: status ?? this.status,
     showErrors: showErrors ?? this.showErrors,
     wasFirstTransaction: wasFirstTransaction ?? this.wasFirstTransaction,
@@ -73,6 +80,7 @@ final class AddTransactionState extends Equatable {
     toWalletId,
     note,
     occurredAt,
+    receiptPath,
     status,
     showErrors,
     wasFirstTransaction,
@@ -93,6 +101,7 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
     required this._currency,
     LedgerTransaction? existing,
     LedgerTransaction? template,
+    this._receipts,
     DateTime Function()? clock,
   }) : _ledger = ledger,
        _existing = existing,
@@ -107,6 +116,7 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
        );
 
   final LedgerCubit _ledger;
+  final ReceiptStore? _receipts;
   final LedgerTransaction? _existing;
   final Currency Function() _currency;
   final DateTime Function() _clock;
@@ -154,6 +164,7 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
         toWalletId: t.toWalletId,
         note: t.note,
         occurredAt: t.occurredAt,
+        receiptPath: t.receiptPath,
       );
 
   /// Moves the transaction to [day], keeping its time of day so the order
@@ -173,6 +184,9 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
       ),
     );
   }
+
+  void receiptChanged(String? path) =>
+      emit(state.copyWith(receiptPath: () => path));
 
   void amountChanged(String text) => emit(state.copyWith(amountText: text));
   void noteChanged(String text) => emit(state.copyWith(note: text));
@@ -234,6 +248,12 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
       final walletId =
           state.walletId ?? (await _ledger.ensureDefaultWallet(currency)).id;
       final isFirst = !isEditing && _ledger.state.transactions.isEmpty;
+      final before = _existing?.receiptPath;
+      final picked = state.receiptPath;
+      // A newly picked photo is copied into the app's folder.
+      final receipt = picked != null && picked != before && _receipts != null
+          ? await _receipts.keep(picked, _id)
+          : picked;
       await _ledger.repository.saveTransaction(
         LedgerTransaction(
           id: _id,
@@ -248,8 +268,13 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
               : state.categoryId,
           note: state.note.trim(),
           occurredAt: state.occurredAt ?? _clock(),
+          receiptPath: receipt,
         ),
       );
+      // The old photo goes once the transaction no longer points at it.
+      if (before != null && before != receipt) {
+        await _receipts?.remove(before);
+      }
       if (isClosed) return true;
       emit(
         state.copyWith(status: SaveStatus.saved, wasFirstTransaction: isFirst),

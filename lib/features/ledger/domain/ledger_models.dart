@@ -73,6 +73,7 @@ final class LedgerTransaction extends Equatable {
     this.categoryId,
     this.toWalletId,
     this.note = '',
+    this.receiptPath,
   }) : assert(
          (type == TransactionType.transfer) == (toWalletId != null),
          'Transfers, and only transfers, have a destination wallet.',
@@ -89,6 +90,9 @@ final class LedgerTransaction extends Equatable {
   final String note;
   final DateTime occurredAt;
 
+  /// A photo of the receipt, stored on this device.
+  final String? receiptPath;
+
   @override
   List<Object?> get props => [
     id,
@@ -99,6 +103,7 @@ final class LedgerTransaction extends Equatable {
     categoryId,
     note,
     occurredAt,
+    receiptPath,
   ];
 }
 

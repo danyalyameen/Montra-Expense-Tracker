@@ -185,7 +185,7 @@ void main() {
     });
   });
 
-  test('a version 1 database upgrades without losing rules', () async {
+  test('a version 1 database upgrades without losing data', () async {
     final old = LedgerDatabase(
       NativeDatabase.memory(
         setup: (raw) {
@@ -200,6 +200,17 @@ void main() {
                 next_due INTEGER NOT NULL,
                 auto_post INTEGER NOT NULL DEFAULT 0, ends_on INTEGER)
             ''')
+            ..execute('''
+              CREATE TABLE transactions (
+                id TEXT NOT NULL PRIMARY KEY, type TEXT NOT NULL,
+                amount_minor INTEGER NOT NULL, currency TEXT NOT NULL,
+                wallet_id TEXT NOT NULL, to_wallet_id TEXT, category_id TEXT,
+                note TEXT NOT NULL DEFAULT '', occurred_at INTEGER NOT NULL)
+            ''')
+            ..execute(
+              "INSERT INTO transactions VALUES ('t1', 'expense', 500, 'PKR', "
+              "'cash', NULL, 'food', 'Lunch', 1796198400)",
+            )
             ..execute(
               "INSERT INTO recurring_rules VALUES ('r1', 'Rent', 'expense', "
               "4500000, 'PKR', 'bank', 'bills', 'monthly', 1, 1796198400, "
@@ -227,5 +238,8 @@ void main() {
         'price_changed_on',
       ]),
     );
+    final lunch = await old.select(old.transactions).getSingle();
+    expect(lunch.note, 'Lunch');
+    expect(lunch.receiptPath, isNull);
   });
 }
