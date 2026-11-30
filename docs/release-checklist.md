@@ -91,6 +91,10 @@ notification permission asked only when reminders are turned on.
 - [ ] Test it on a real phone with the bank apps you use (Monzo, Revolut,
       etc.): each bank words its notifications differently.
 
+- [ ] Push notifications: Firebase project, `FIREBASE_*` values in
+      `env/prod.json`, `FCM_SERVICE_ACCOUNT` secret, `push` function deployed
+      (`docs/backend.md` §5b). Data safety: "Device or other IDs" (push
+      token), collected, not shared, for app functionality.
 - [ ] Friend invite links: host `docs/web/tilly/invite/index.html` at
       `https://devnestlab.com/tilly/invite/` (route `/tilly/invite/*` to it)
       and `docs/web/.well-known/assetlinks.json` at

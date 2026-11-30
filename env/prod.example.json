@@ -5,5 +5,9 @@
   "POSTHOG_HOST": "https://us.i.posthog.com",
   "SUPABASE_URL": "",
   "SUPABASE_ANON_KEY": "",
-  "REVENUECAT_GOOGLE_API_KEY": ""
+  "REVENUECAT_GOOGLE_API_KEY": "",
+  "FIREBASE_API_KEY": "",
+  "FIREBASE_APP_ID": "",
+  "FIREBASE_SENDER_ID": "",
+  "FIREBASE_PROJECT_ID": ""
 }

@@ -170,6 +170,31 @@ Funnels to build in PostHog: `app_opened → first_transaction_added`,
 `paywall_viewed → purchase_started → purchase_completed`,
 `sign_in_started → sign_in_completed → sync_completed`.
 
+## 5b. Push notifications for Friends (Firebase Cloud Messaging)
+
+Friend requests, shared bills, the wheel and challenges reach the other
+person's phone as notifications. The database queues each message when
+the action happens (`push_outbox`, migration `20261130000006_push.sql`);
+the `push` Edge Function delivers them. Messages hold names and bill
+titles, never amounts.
+
+1. Create a Firebase project (console.firebase.google.com), add an
+   Android app with package `com.devnestlab.tilly`. You do not need to
+   download `google-services.json`.
+2. From Project settings → General, copy into `env/dev.json` and
+   `env/prod.json` (publishable values, safe in the app):
+   `FIREBASE_API_KEY` (Web API key), `FIREBASE_APP_ID` (the Android app's
+   App ID), `FIREBASE_SENDER_ID` (Project number), `FIREBASE_PROJECT_ID`.
+3. Project settings → Service accounts → Generate new private key. Put the
+   whole JSON file's content in the Supabase secret `FCM_SERVICE_ACCOUNT`
+   (never in the app or the repo), e.g.
+   `supabase secrets set FCM_SERVICE_ACCOUNT="$(cat key.json)"`, then
+   delete the downloaded file.
+4. `supabase functions deploy push` (it checks the caller's sign-in).
+
+Without these, the app works as before and messages wait in the queue
+for a day.
+
 ## 6. Check it end to end
 
 With `env/prod.json` filled in, on a phone whose Google account is a

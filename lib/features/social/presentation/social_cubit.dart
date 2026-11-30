@@ -5,6 +5,7 @@ import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
+import 'package:expense_tracker/features/push/domain/push_service.dart';
 import 'package:expense_tracker/features/social/data/avatar_cache.dart';
 import 'package:expense_tracker/features/social/domain/bill_to_ledger.dart';
 import 'package:expense_tracker/features/social/domain/social.dart';
@@ -140,6 +141,7 @@ class SocialCubit extends Cubit<SocialState> {
     required this._settings,
     SocialRepository? repository,
     AvatarCache? avatarCache,
+    this._push = const NoPush(),
     DateTime Function()? clock,
   }) : _repo = repository,
        _pictures = avatarCache,
@@ -158,10 +160,18 @@ class SocialCubit extends Cubit<SocialState> {
       if (u != null) {
         unawaited(refresh());
       } else {
-        // Signed out: the last account's friends' pictures leave the phone.
+        // Signed out: the last account's friends' pictures leave the phone,
+        // and its notifications stop coming here.
         unawaited(_pictures?.keepOnly(const {}).catchError((Object _) {}));
+        _pushToken = null;
+        unawaited(_push.forget());
       }
     });
+    _pushSubs = [
+      _push.tokenRefresh.listen((t) => unawaited(_registerPush(t))),
+      // Something happened with a friend while the app is open.
+      _push.messages.listen((_) => unawaited(refresh())),
+    ];
   }
 
   final CloudAuth _auth;
@@ -169,6 +179,11 @@ class SocialCubit extends Cubit<SocialState> {
   final SettingsStore _settings;
   final SocialRepository? _repo;
   final AvatarCache? _pictures;
+  final PushService _push;
+  late final List<StreamSubscription<Object?>> _pushSubs;
+
+  /// The token this phone last registered, so it is sent once.
+  String? _pushToken;
   final DateTime Function() _clock;
   late final StreamSubscription<CloudUser?> _sub;
 
@@ -310,6 +325,20 @@ class SocialCubit extends Cubit<SocialState> {
 
   void clearNotice() => emit(state.copyWith(notice: () => null));
 
+  /// Tells the server to send friends' notifications to this phone.
+  Future<void> _registerPush([String? fresh]) async {
+    final repo = _repo;
+    if (repo == null || !_push.available || state.me == null) return;
+    try {
+      final token = fresh ?? await _push.token();
+      if (token == null || token == _pushToken) return;
+      await repo.registerPushToken(token);
+      _pushToken = token;
+    } on Object {
+      // Tried again on the next refresh.
+    }
+  }
+
   Future<void>? _refreshing;
   bool _refreshAgain = false;
 
@@ -358,6 +387,11 @@ class SocialCubit extends Cubit<SocialState> {
         ),
       );
       await _useInvite();
+      if (me != null) {
+        unawaited(_registerPush());
+        // Deliver what this user's recent actions queued for friends.
+        unawaited(repo.sendPush().catchError((Object _) {}));
+      }
       await _loadPictures();
       await _applySettled();
       await _reportProgress();
@@ -547,6 +581,9 @@ class SocialCubit extends Cubit<SocialState> {
   @override
   Future<void> close() async {
     await _sub.cancel();
+    for (final sub in _pushSubs) {
+      await sub.cancel();
+    }
     return super.close();
   }
 }

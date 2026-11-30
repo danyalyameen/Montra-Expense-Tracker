@@ -367,6 +367,10 @@ void main() {
         supabaseUrl: '',
         supabaseAnonKey: '',
         revenueCatGoogleApiKey: '',
+        firebaseApiKey: '',
+        firebaseAppId: '',
+        firebaseSenderId: '',
+        firebaseProjectId: '',
       );
       await tester.pumpApp(config: prod, initialLocation: AppRoutes.profile);
       expect(find.text('Component gallery', skipOffstage: false), findsNothing);

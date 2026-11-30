@@ -213,6 +213,14 @@ abstract interface class SocialRepository {
   /// Records that the signed-in user is using Tilly now.
   Future<void> touch();
 
+  /// Friends' notifications go to this phone (for the signed-in user).
+  Future<void> registerPushToken(String token);
+  Future<void> unregisterPushToken(String token);
+
+  /// Delivers the notifications your own recent actions queued (the server
+  /// decides who hears what).
+  Future<void> sendPush();
+
   /// Your invite link's token (the same one for a while).
   Future<String> createInvite();
 

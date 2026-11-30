@@ -42,6 +42,7 @@ Backups and CSV exports are files you create and send wherever you choose
 | Email address | Only if you turn on cloud sync (Pro) | To create your account and sign you in | Supabase (processor), our email provider |
 | Your financial data and receipt photos | Only if you turn on cloud sync (Pro) | To keep your devices in sync and backed up | Supabase and Cloudflare R2 (processors) |
 | Your name, friend code, friends, shared bills (title, total, who was there) and challenge percentages | Only if you use Friends (needs an account) | To split bills and run challenges with the friends you add | Supabase (processor) |
+| A push token for this phone, and short messages for your friends' activity (names and bill titles, never amounts) | Only if you use Friends and allow notifications | To tell you about friend requests, shared bills, the wheel and challenges | Google Firebase Cloud Messaging (processor) |
 | Shop and payer names (for example "Joe's Diner"), never amounts, dates or accounts | Only if you turn on Smart categories | To choose a category for places the app does not recognise | Google Gemini API (processor), through our server |
 
 We do not sell your data, show ads, or use your data for advertising. We do

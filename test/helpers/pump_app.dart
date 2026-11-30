@@ -20,6 +20,7 @@ import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
+import 'package:expense_tracker/features/push/domain/push_service.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
 import 'package:expense_tracker/features/scan/domain/qr_payment.dart';
@@ -103,6 +104,7 @@ extension PumpApp on WidgetTester {
     AutoTrackPlatform autoTrack = const UnsupportedAutoTrack(),
     SharedFiles sharedFiles = const NoSharedFiles(),
     QrScanner qrScanner = const FakeQrScanner(null),
+    PushService push = const NoPush(),
 
     /// Shows the first-launch analytics question; otherwise it counts as
     /// already answered (Deny) so it does not cover the screen under test.
@@ -139,6 +141,7 @@ extension PumpApp on WidgetTester {
         sharedFiles: sharedFiles,
         qrScanner: qrScanner,
         avatarCache: AvatarCache.none(),
+        push: push,
       ),
     );
     if (settle) {

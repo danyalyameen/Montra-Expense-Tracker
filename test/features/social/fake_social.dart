@@ -13,6 +13,10 @@ final class FakeSocialServer {
   final Map<String, double> reported = {};
   final Map<String, String> invites = {};
   final Map<String, PrivacySettings> privacy = {};
+
+  /// Push token → user, and how often delivery was asked for.
+  final Map<String, String> pushTokens = {};
+  int pushSends = 0;
   var _n = 0;
   final Random random = Random(1);
 
@@ -117,6 +121,18 @@ final class FakeSocial implements SocialRepository {
     );
     return server.profiles[inviter]!.name;
   }
+
+  @override
+  Future<void> registerPushToken(String token) async =>
+      server.pushTokens[token] = uid();
+
+  @override
+  Future<void> unregisterPushToken(String token) async {
+    if (server.pushTokens[token] == uid()) server.pushTokens.remove(token);
+  }
+
+  @override
+  Future<void> sendPush() async => server.pushSends++;
 
   @override
   Future<void> touch() async {

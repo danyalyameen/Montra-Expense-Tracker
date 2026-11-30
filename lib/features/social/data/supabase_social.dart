@@ -77,6 +77,22 @@ final class SupabaseSocial implements SocialRepository {
   Future<void> touch() => _guard(() => _client.rpc<void>('touch_last_seen'));
 
   @override
+  Future<void> registerPushToken(String token) => _guard(
+    () => _client.rpc<void>('register_push_token', params: {'p_token': token}),
+  );
+
+  @override
+  Future<void> unregisterPushToken(String token) => _guard(
+    () =>
+        _client.rpc<void>('unregister_push_token', params: {'p_token': token}),
+  );
+
+  @override
+  Future<void> sendPush() => _guard(() async {
+    await _client.functions.invoke('push');
+  });
+
+  @override
   Future<String> createInvite() =>
       _guard(() => _client.rpc<String>('create_invite'));
 

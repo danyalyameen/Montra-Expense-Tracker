@@ -11,7 +11,8 @@ enum AppEnvironment {
 ///
 /// Everything compiled into the app can be read by anyone who unpacks the
 /// APK, so only *publishable* client keys belong here: the Supabase anon key,
-/// the RevenueCat public SDK key, the Sentry DSN and the PostHog project key.
+/// the RevenueCat public SDK key, the Sentry DSN, the PostHog project key
+/// and the Firebase app identifiers (used only for push notifications).
 /// Real secrets (Cloudflare R2 credentials, RevenueCat webhook secret,
 /// Supabase service role key) live only in Supabase Edge Function secrets.
 final class AppConfig {
@@ -23,6 +24,10 @@ final class AppConfig {
     required this.supabaseUrl,
     required this.supabaseAnonKey,
     required this.revenueCatGoogleApiKey,
+    required this.firebaseApiKey,
+    required this.firebaseAppId,
+    required this.firebaseSenderId,
+    required this.firebaseProjectId,
   });
 
   /// A development config with no service keys, for tests and offline work.
@@ -33,7 +38,11 @@ final class AppConfig {
       posthogHost = '',
       supabaseUrl = '',
       supabaseAnonKey = '',
-      revenueCatGoogleApiKey = '';
+      revenueCatGoogleApiKey = '',
+      firebaseApiKey = '',
+      firebaseAppId = '',
+      firebaseSenderId = '',
+      firebaseProjectId = '';
 
   factory AppConfig.fromEnvironment() => AppConfig(
     environment: AppEnvironment.fromName(
@@ -47,6 +56,10 @@ final class AppConfig {
     revenueCatGoogleApiKey: const String.fromEnvironment(
       'REVENUECAT_GOOGLE_API_KEY',
     ),
+    firebaseApiKey: const String.fromEnvironment('FIREBASE_API_KEY'),
+    firebaseAppId: const String.fromEnvironment('FIREBASE_APP_ID'),
+    firebaseSenderId: const String.fromEnvironment('FIREBASE_SENDER_ID'),
+    firebaseProjectId: const String.fromEnvironment('FIREBASE_PROJECT_ID'),
   );
 
   final AppEnvironment environment;
@@ -56,6 +69,19 @@ final class AppConfig {
   final String supabaseUrl;
   final String supabaseAnonKey;
   final String revenueCatGoogleApiKey;
+
+  /// Firebase Cloud Messaging, for friends' notifications. These identify
+  /// the app to Firebase; they are not secrets.
+  final String firebaseApiKey;
+  final String firebaseAppId;
+  final String firebaseSenderId;
+  final String firebaseProjectId;
+
+  bool get hasPush =>
+      firebaseApiKey.isNotEmpty &&
+      firebaseAppId.isNotEmpty &&
+      firebaseSenderId.isNotEmpty &&
+      firebaseProjectId.isNotEmpty;
 
   bool get isProduction => environment == AppEnvironment.prod;
 }

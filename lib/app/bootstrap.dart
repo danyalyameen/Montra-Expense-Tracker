@@ -14,6 +14,7 @@ import 'package:expense_tracker/features/engagement/data/store_review.dart';
 import 'package:expense_tracker/features/import/data/shared_files.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
+import 'package:expense_tracker/features/push/domain/push_service.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/social/data/invite_links.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
@@ -65,6 +66,7 @@ Future<void> bootstrap() async {
       analytics: getIt<Analytics>(),
       subscriptions: getIt<Subscriptions>(),
       cloud: getIt<CloudServices>(),
+      push: getIt<PushService>(),
       autoTrack: MethodChannelAutoTrack(),
       sharedFiles: MethodChannelSharedFiles(),
       storeReview: const PlayStoreReview(),

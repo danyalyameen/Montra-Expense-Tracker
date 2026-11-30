@@ -4,6 +4,7 @@ import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/config/brand.dart';
 import 'package:expense_tracker/core/design_system/brand/tilly_logo.dart';
+import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/theme/material_theme.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
@@ -36,6 +37,8 @@ import 'package:expense_tracker/features/ledger/presentation/recurring_autopost.
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
+import 'package:expense_tracker/features/push/domain/push_service.dart';
+import 'package:expense_tracker/features/push/presentation/push_runner.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/presentation/daily_review_cubit.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
@@ -74,6 +77,7 @@ class App extends StatefulWidget {
     this.cloud = const CloudServices.none(),
     this.showLogoIntro = false,
     this.avatarCache,
+    this.push = const NoPush(),
     this.autoTrack = const UnsupportedAutoTrack(),
     this.pdfText = const PdfrxTextReader(),
     this.sharedFiles = const NoSharedFiles(),
@@ -123,6 +127,9 @@ class App extends StatefulWidget {
 
   /// Friends' pictures on the phone; null uses the app's folder.
   final AvatarCache? avatarCache;
+
+  /// Friends' push notifications; none without Firebase.
+  final PushService push;
 
   @override
   State<App> createState() => _AppState();
@@ -297,6 +304,7 @@ class _AppState extends State<App> {
                 settings: widget.settings,
                 repository: widget.cloud.social,
                 avatarCache: widget.avatarCache ?? AvatarCache.onDevice(),
+                push: widget.push,
               );
               unawaited(cubit.refresh());
               return cubit;
@@ -334,31 +342,42 @@ class _AppState extends State<App> {
           child: InviteRunner(
             links: widget.inviteLinks,
             onOpenFriends: () => _router.go(FriendsPage.route),
-            child: AutoTrackRunner(
-              onOpenReview: () =>
-                  unawaited(_router.push(AutoTrackPage.reviewRoute)),
-              child: BlocBuilder<ThemeModeCubit, ThemeMode>(
-                builder: (context, themeMode) => MaterialApp.router(
-                  title: Brand.appName,
-                  debugShowCheckedModeBanner: false,
-                  themeMode: themeMode,
-                  theme: buildMaterialTheme(AppThemeData.light),
-                  darkTheme: buildMaterialTheme(AppThemeData.dark),
-                  routerConfig: _router,
-                  builder: (context, child) => AppTheme(
-                    data: AppThemeData.forBrightness(
-                      Theme.of(context).brightness,
-                    ),
-                    // Respect the user's text size, but cap it so layouts stay
-                    // usable.
-                    child: MediaQuery.withClampedTextScaling(
-                      maxScaleFactor: 2,
-                      // Locked first, then the one-time analytics question.
-                      child: TillyLogoIntro(
-                        enabled: widget.showLogoIntro,
-                        child: AppLockGate(
-                          child: AnalyticsConsentGate(
-                            child: child ?? const SizedBox.shrink(),
+            child: PushRunner(
+              push: widget.push,
+              permission: widget.reminderScheduler,
+              settings: widget.settings,
+              onOpen: _router.go,
+              onMessage: (message) {
+                final context =
+                    _router.routerDelegate.navigatorKey.currentContext;
+                if (context != null) AppToast.show(context, message.title);
+              },
+              child: AutoTrackRunner(
+                onOpenReview: () =>
+                    unawaited(_router.push(AutoTrackPage.reviewRoute)),
+                child: BlocBuilder<ThemeModeCubit, ThemeMode>(
+                  builder: (context, themeMode) => MaterialApp.router(
+                    title: Brand.appName,
+                    debugShowCheckedModeBanner: false,
+                    themeMode: themeMode,
+                    theme: buildMaterialTheme(AppThemeData.light),
+                    darkTheme: buildMaterialTheme(AppThemeData.dark),
+                    routerConfig: _router,
+                    builder: (context, child) => AppTheme(
+                      data: AppThemeData.forBrightness(
+                        Theme.of(context).brightness,
+                      ),
+                      // Respect the user's text size, but cap it so layouts stay
+                      // usable.
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 2,
+                        // Locked first, then the one-time analytics question.
+                        child: TillyLogoIntro(
+                          enabled: widget.showLogoIntro,
+                          child: AppLockGate(
+                            child: AnalyticsConsentGate(
+                              child: child ?? const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),

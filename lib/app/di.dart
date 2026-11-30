@@ -15,6 +15,8 @@ import 'package:expense_tracker/features/ledger/data/drift/ledger_database.dart'
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/pro/data/revenuecat_subscriptions.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
+import 'package:expense_tracker/features/push/data/firebase_push.dart';
+import 'package:expense_tracker/features/push/domain/push_service.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/social/data/supabase_social.dart';
 import 'package:expense_tracker/features/sync/data/drift_change_log.dart';
@@ -112,6 +114,16 @@ Future<void> configureDependencies(AppConfig config) async {
     );
   }
 
+  // Friends' push notifications, when Firebase is set up for this build
+  // and there is a server to send them. A slow start never holds the app.
+  PushService push = const NoPush();
+  if (cloud.social != null && config.hasPush) {
+    push =
+        await FirebasePush.init(config)
+            .timeout(const Duration(seconds: 3), onTimeout: () => null) ??
+        const NoPush();
+  }
+
   getIt
     ..registerSingleton<AppConfig>(config)
     ..registerSingleton<CloudServices>(cloud)
@@ -122,5 +134,6 @@ Future<void> configureDependencies(AppConfig config) async {
     ..registerSingleton<LedgerDatabase>(database)
     ..registerSingleton<LedgerRepository>(ledger)
     ..registerSingleton<SettingsStore>(settings)
-    ..registerSingleton<ReminderScheduler>(reminders);
+    ..registerSingleton<ReminderScheduler>(reminders)
+    ..registerSingleton<PushService>(push);
 }
