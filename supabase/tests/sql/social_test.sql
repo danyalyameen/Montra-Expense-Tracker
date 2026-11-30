@@ -1,0 +1,135 @@
+-- Friends, bills and challenges: who can see and do what.
+\o /dev/null
+insert into auth.users (id) values
+  ('a0000000-0000-4000-8000-00000000000a'),
+  ('b0000000-0000-4000-8000-00000000000b'),
+  ('c0000000-0000-4000-8000-00000000000c');
+
+create function pg_temp.ok(cond boolean, msg text) returns void
+language plpgsql as $$ begin
+  if cond is distinct from true then raise exception 'FAILED: %', msg; end if;
+end $$;
+create function pg_temp.fails(stmt text, msg text) returns void
+language plpgsql as $$ begin
+  begin execute stmt; exception when others then return; end;
+  raise exception 'FAILED (should have been refused): %', msg;
+end $$;
+grant execute on function pg_temp.ok(boolean, text), pg_temp.fails(text, text) to authenticated;
+
+\set ann 'a0000000-0000-4000-8000-00000000000a'
+\set bob 'b0000000-0000-4000-8000-00000000000b'
+\set cat 'c0000000-0000-4000-8000-00000000000c'
+
+set role authenticated;
+
+set request.jwt.claim.sub = :'ann';
+select handle as ann_code from public.set_profile('Ann') \gset
+set request.jwt.claim.sub = :'bob';
+select handle as bob_code from public.set_profile('Bob') \gset
+set request.jwt.claim.sub = :'cat';
+select handle as cat_code from public.set_profile('Cat') \gset
+select pg_temp.ok((select count(*) from public.profiles) = 1, 'strangers are hidden');
+select pg_temp.ok(:'cat_code' ~ '^[a-z0-9]{8}$', 'code shape');
+
+-- Ann asks Bob; Bob sees the request and accepts.
+set request.jwt.claim.sub = :'ann';
+select pg_temp.ok(public.add_friend(:'bob_code') = 'pending', 'request sent');
+select pg_temp.fails(format('select public.add_friend(%L)', :'ann_code'), 'adding yourself');
+select pg_temp.fails('select public.add_friend(''zzzzzzzz'')', 'unknown code');
+set request.jwt.claim.sub = :'bob';
+select pg_temp.ok((select count(*) from public.profiles) = 2, 'a request shows the name');
+select public.respond_friend(:'ann'::uuid, true);
+select pg_temp.ok(
+  (select status from public.friendships) = 'accepted', 'friends now');
+
+-- Ann and Cat become friends by adding each other.
+set request.jwt.claim.sub = :'ann';
+select public.add_friend(:'cat_code');
+set request.jwt.claim.sub = :'cat';
+select pg_temp.ok(public.add_friend(:'ann_code') = 'accepted', 'mutual add accepts');
+
+-- Bob and Cat are not friends: Bob cannot bill Cat.
+set request.jwt.claim.sub = :'bob';
+select pg_temp.fails(
+  format('select public.create_split(''Pizza'', 3000, ''GBP'', now(), ''equal'', array[%L, %L]::uuid[])', :'ann', :'cat'),
+  'billing a stranger');
+
+-- Ann splits £10.00 three ways: shares 334, 333, 333.
+set request.jwt.claim.sub = :'ann';
+select public.create_split('Lunch', 1000, 'GBP', now(), 'equal',
+  array[:'bob', :'cat']::uuid[]) as lunch \gset
+select pg_temp.ok(
+  (select sum(share_minor) from public.split_members where split_id = :'lunch') = 1000,
+  'shares add up');
+select pg_temp.ok(
+  (select max(share_minor) - min(share_minor) from public.split_members where split_id = :'lunch') <= 1,
+  'shares even to the cent');
+select pg_temp.fails('insert into public.splits (created_by, title, total_minor, currency, occurred_at, mode) values (auth.uid(), ''x'', 1, ''GBP'', now(), ''equal'')', 'direct writes');
+
+-- Bob says yes, Cat says not me: shares spread over Ann and Bob.
+set request.jwt.claim.sub = :'bob';
+select public.respond_split(:'lunch', true);
+select pg_temp.ok((select count(*) from public.profiles) = 3, 'a shared bill shows names');
+set request.jwt.claim.sub = :'cat';
+select public.respond_split(:'lunch', false);
+select pg_temp.fails(format('select public.respond_split(%L, true)', :'lunch'), 'answering twice');
+select pg_temp.ok(
+  (select status from public.splits where id = :'lunch') = 'settled', 'equal bill settles');
+set request.jwt.claim.sub = :'bob';
+select pg_temp.ok(
+  (select share_minor from public.split_members where split_id = :'lunch' and user_id = :'bob') = 500,
+  'two left, half each');
+
+-- The wheel: Ann asks Bob and Cat; nobody can spin until all answered.
+set request.jwt.claim.sub = :'ann';
+select public.create_split('Dinner', 6000, 'GBP', now(), 'wheel',
+  array[:'bob', :'cat']::uuid[]) as dinner \gset
+select pg_temp.fails(format('select public.spin_wheel(%L)', :'dinner'), 'spin before answers');
+set request.jwt.claim.sub = :'bob';
+select public.respond_split(:'dinner', true);
+select pg_temp.fails(format('select public.spin_wheel(%L)', :'dinner'), 'only the creator spins');
+set request.jwt.claim.sub = :'cat';
+select public.respond_split(:'dinner', true);
+set request.jwt.claim.sub = :'ann';
+select public.spin_wheel(:'dinner') as payer \gset
+select pg_temp.ok(:'payer' in (:'ann', :'bob', :'cat'), 'payer is one of them');
+select pg_temp.ok((select status from public.splits where id = :'dinner') = 'spun', 'spun');
+-- Only the chosen person answers; "not this time" reopens the wheel.
+set request.jwt.claim.sub = :'payer';
+select public.respond_payer(:'dinner', false);
+set request.jwt.claim.sub = :'ann';
+select pg_temp.ok((select status from public.splits where id = :'dinner') = 'open', 'spin again');
+select public.spin_wheel(:'dinner') as payer2 \gset
+set request.jwt.claim.sub = :'payer2';
+select public.respond_payer(:'dinner', true);
+select pg_temp.ok((select status from public.splits where id = :'dinner') = 'settled', 'paid happily');
+
+-- Challenges show percentages only, to members only.
+set request.jwt.claim.sub = :'ann';
+select public.create_challenge('Save 10%', 10, array[:'bob']::uuid[]) as ch \gset
+select public.report_progress(:'ch', 12.34);
+set request.jwt.claim.sub = :'bob';
+select public.report_progress(:'ch', 50); -- not joined yet: ignored
+select public.respond_challenge(:'ch', true);
+select public.report_progress(:'ch', 250); -- capped
+select pg_temp.ok(
+  (select progress_percent from public.challenge_members where challenge_id = :'ch' and user_id = :'bob') = 100,
+  'progress capped');
+select pg_temp.ok(
+  (select progress_percent from public.challenge_members where challenge_id = :'ch' and user_id = :'ann') = 12.3,
+  'progress rounded');
+set request.jwt.claim.sub = :'cat';
+select pg_temp.ok((select count(*) from public.challenges) = 0, 'not a member: hidden');
+reset role;
+
+-- The visibility helpers answer only about the caller.
+set role authenticated;
+set request.jwt.claim.sub = :'cat';
+select pg_temp.ok(not public.knows(:'ann'::uuid, :'bob'::uuid), 'cannot probe others');
+select pg_temp.ok(not public.in_split(:'lunch'::uuid, :'ann'::uuid), 'cannot probe bills');
+reset role;
+
+set role anon;
+select pg_temp.fails('select public.set_profile(''x'')', 'anon cannot act');
+select pg_temp.fails('select count(*) from public.profiles', 'anon cannot read');
+reset role;
