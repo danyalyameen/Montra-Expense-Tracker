@@ -15,6 +15,8 @@ import 'package:expense_tracker/features/profile/presentation/wallets_page.dart'
 import 'package:expense_tracker/features/reports/presentation/report_page.dart';
 import 'package:expense_tracker/features/settings/presentation/currency_picker_page.dart';
 import 'package:expense_tracker/features/shell/presentation/app_shell.dart';
+import 'package:expense_tracker/features/social/presentation/bill_page.dart';
+import 'package:expense_tracker/features/social/presentation/friends_page.dart';
 import 'package:expense_tracker/features/transactions/presentation/add/add_transaction_page.dart';
 import 'package:expense_tracker/features/transactions/presentation/details/transaction_details_page.dart';
 import 'package:expense_tracker/features/transactions/presentation/search/search_page.dart';
@@ -158,6 +160,17 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
             source: state.uri.queryParameters['from'] ?? 'profile',
           ),
         ),
+      ),
+      GoRoute(
+        path: FriendsPage.route,
+        builder: (context, state) => const FriendsPage(),
+        routes: [
+          GoRoute(
+            path: 'bill/:id',
+            builder: (context, state) =>
+                BillPage(id: state.pathParameters['id']!),
+          ),
+        ],
       ),
       GoRoute(
         path: ImportPage.route,

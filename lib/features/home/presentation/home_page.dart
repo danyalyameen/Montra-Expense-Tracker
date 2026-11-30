@@ -24,6 +24,8 @@ import 'package:expense_tracker/features/ledger/presentation/widgets/transaction
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_ui.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
+import 'package:expense_tracker/features/social/presentation/friends_page.dart';
+import 'package:expense_tracker/features/social/presentation/social_cubit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -59,6 +61,7 @@ class HomePage extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         _BalanceBlock(ready: ledger.ready, balance: ledger.balance(currency)),
         const SizedBox(height: AppSpacing.xxl),
+        const _FriendsBanner(),
         const _ReviewBanner(),
         const ProTipCard(),
         _IncomeExpenseCards(totals: ledger.totalsForMonth(today, currency)),
@@ -506,6 +509,47 @@ class _ReviewBanner extends StatelessWidget {
                 child: Text(
                   message,
                   style: styles.callout.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Icon(AppIcons.chevronRight, color: colors.labelSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "2 friends are waiting for your answer": bills, the wheel, requests.
+class _FriendsBanner extends StatelessWidget {
+  const _FriendsBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = context.select<SocialCubit, int>((c) => c.state.pending);
+    if (pending == 0) return const SizedBox.shrink();
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: PressableScale(
+        onPressed: () => context.push(FriendsPage.route),
+        child: GlassSurface(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Icon(AppIcons.user, color: colors.accent, size: 22),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  pending == 1
+                      ? 'A friend is waiting for your answer'
+                      : '$pending things from friends need your answer',
+                  style: context.textStyles.callout.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               Icon(AppIcons.chevronRight, color: colors.labelSecondary),

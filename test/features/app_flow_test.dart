@@ -306,10 +306,22 @@ void main() {
   group('profile', () {
     testWidgets('currency is detected and can be changed', (tester) async {
       await tester.pumpApp(country: 'PK', initialLocation: AppRoutes.profile);
+      await tester.scrollUntilVisible(
+        find.text('PKR'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('PKR'), findsOneWidget);
       expect(find.text('Pakistani Rupee, set for your region'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Currency'));
+      await tester.scrollUntilVisible(
+        find.text('Currency'),
+
+        200,
+
+        scrollable: find.byType(Scrollable).first,
+      );
+
       await tester.pumpAndSettle();
       await tester.tap(find.text('Currency'));
       await tester.pumpAndSettle();
@@ -355,7 +367,11 @@ void main() {
 
     testWidgets('appearance switches to dark', (tester) async {
       await tester.pumpApp(initialLocation: AppRoutes.profile);
-      await tester.ensureVisible(find.text('Appearance'));
+      await tester.scrollUntilVisible(
+        find.text('Appearance'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();

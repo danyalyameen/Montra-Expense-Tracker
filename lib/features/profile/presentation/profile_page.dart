@@ -25,6 +25,8 @@ import 'package:expense_tracker/features/reminders/presentation/daily_review_cub
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:expense_tracker/features/social/presentation/friends_page.dart';
+import 'package:expense_tracker/features/social/presentation/social_cubit.dart';
 import 'package:expense_tracker/features/sync/presentation/cloud_sync_section.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -202,6 +204,17 @@ class ProfilePage extends StatelessWidget {
               subtitle: 'Add your own, rename or recolor them',
               showChevron: true,
               onTap: () => context.push(AppRoutes.categories),
+            ),
+            BlocBuilder<SocialCubit, SocialState>(
+              builder: (context, social) => GroupedRow(
+                icon: AppIcons.user,
+                title: 'Friends',
+                subtitle: social.pending > 0
+                    ? '${social.pending} waiting for your answer'
+                    : 'Split bills, spin the wheel, save together',
+                showChevron: true,
+                onTap: () => context.push(FriendsPage.route),
+              ),
             ),
             GroupedRow(
               icon: AppIcons.restore,

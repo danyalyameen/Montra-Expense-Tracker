@@ -189,7 +189,11 @@ void main() {
         initialLocation: AppRoutes.profile,
         fileSharer: FakeFileSharer(shared),
       );
-      await tester.ensureVisible(find.text('Back up'));
+      await tester.scrollUntilVisible(
+        find.text('Back up'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Back up'));
       await tester.pumpAndSettle();
@@ -207,7 +211,14 @@ void main() {
       );
       expect(ledger.current.transactions, isEmpty);
 
-      await tester.ensureVisible(find.text('Restore from backup'));
+      await tester.scrollUntilVisible(
+        find.text('Restore from backup'),
+
+        200,
+
+        scrollable: find.byType(Scrollable).first,
+      );
+
       await tester.pumpAndSettle();
       await tester.tap(find.text('Restore from backup'));
       await tester.pumpAndSettle();
@@ -229,7 +240,11 @@ void main() {
         initialLocation: AppRoutes.profile,
         fileSharer: const FakeFileSharer(null, '{"app": "something else"}'),
       );
-      await tester.ensureVisible(find.text('Restore from backup'));
+      await tester.scrollUntilVisible(
+        find.text('Restore from backup'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Restore from backup'));
       await tester.pumpAndSettle();

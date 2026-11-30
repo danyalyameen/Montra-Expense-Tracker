@@ -103,6 +103,7 @@ phone does not count):
 | Financial info → Other financial info (synced records) | Yes | No | Yes, only with cloud sync | App functionality |
 | Photos and videos → Photos (receipts) | Yes | No | Yes, only with cloud sync | App functionality |
 | Financial info → Other financial info (merchant names, Smart categories) | Yes | No | Yes, only if the user turns it on | App functionality |
+| Personal info → Name; Social → friends (Friends feature) | Yes | No (shown only to friends the user adds) | Yes, only with Friends | App functionality |
 | App activity → App interactions | Yes | No | Yes, only if the user accepts on first launch | Analytics |
 | App info and performance → Crash logs, Diagnostics | Yes | No | No | Analytics (app stability) |
 | Device or other IDs (random analytics and purchase IDs) | Yes | No | No | Analytics, app functionality |
