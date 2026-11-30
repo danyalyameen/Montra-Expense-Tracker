@@ -37,11 +37,9 @@ class AutoTrackReviewPage extends StatefulWidget {
 }
 
 class _AutoTrackReviewPageState extends State<AutoTrackReviewPage> {
-  late ReviewTab _tab =
-      widget.initialTab ??
-      (context.read<AutoTrackCubit>().state.review.isEmpty
-          ? ReviewTab.autoFilled
-          : ReviewTab.needsCategory);
+  /// Chosen by the user; until then it follows what is waiting (payments
+  /// can still be loading when the page opens from a notification).
+  late ReviewTab? _tab = widget.initialTab;
 
   Future<void> _pickCategory(LedgerTransaction t) async {
     final cubit = context.read<AutoTrackCubit>();
@@ -149,7 +147,12 @@ class _AutoTrackReviewPageState extends State<AutoTrackReviewPage> {
       for (final t in ledger.transactions)
         if (state.filled.containsKey(t.id)) t,
     ];
-    final showFilled = _tab == ReviewTab.autoFilled;
+    final tab =
+        _tab ??
+        (needs.isEmpty && filled.isNotEmpty
+            ? ReviewTab.autoFilled
+            : ReviewTab.needsCategory);
+    final showFilled = tab == ReviewTab.autoFilled;
     final items = showFilled ? filled : needs;
     final styles = context.textStyles;
 
@@ -172,7 +175,7 @@ class _AutoTrackReviewPageState extends State<AutoTrackReviewPage> {
             (ReviewTab.needsCategory, 'Needs category (${needs.length})'),
             (ReviewTab.autoFilled, 'Auto-filled (${filled.length})'),
           ],
-          selected: _tab,
+          selected: tab,
           onChanged: (t) => setState(() => _tab = t),
         ),
         const SizedBox(height: AppSpacing.lg),

@@ -3,6 +3,7 @@ import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/autotrack/domain/autotrack.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,5 +97,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(ledger.current.transactions.single.categoryId, 'food');
     expect(find.text('All caught up'), findsOneWidget);
+  });
+
+  testWidgets('opened straight from the notification, it shows what needs a '
+      'category', (tester) async {
+    final platform = FakeAutoTrackPlatform();
+    platform.pending.add(
+      CapturedNotification(
+        key: 'k1',
+        packageName: 'co.uk.getmondo',
+        appName: 'Monzo',
+        title: '',
+        text: 'Paid £4.50 at Zorblax Ltd',
+        postedAt: DateTime.now(),
+      ),
+    );
+    await tester.pumpApp(
+      initialLocation: AutoTrackPage.reviewRoute,
+      ledger: seed,
+      autoTrack: platform,
+      settings: InMemorySettingsStore({
+        'autotrack_links': '{"co.uk.getmondo":"w1"}',
+      }),
+    );
+    expect(find.text('Zorblax Ltd'), findsOneWidget);
   });
 }

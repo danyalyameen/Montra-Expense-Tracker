@@ -5,6 +5,7 @@
 //
 // Not part of CI: it writes files instead of asserting.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -14,12 +15,21 @@ import 'package:expense_tracker/core/config/app_config.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/locale/region_detector.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
+import 'package:expense_tracker/features/autotrack/data/autotrack_platform.dart';
+import 'package:expense_tracker/features/autotrack/domain/autotrack.dart';
+import 'package:expense_tracker/features/autotrack/presentation/autotrack_page.dart';
+import 'package:expense_tracker/features/engagement/presentation/rate_sheet.dart';
+import 'package:expense_tracker/features/engagement/presentation/success_page.dart';
+import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/planning/presentation/planning_page.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
+import 'package:expense_tracker/features/social/domain/social.dart';
+import 'package:expense_tracker/features/social/presentation/bill_page.dart';
+import 'package:expense_tracker/features/social/presentation/friends_page.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_auth.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:flutter/rendering.dart';
@@ -27,6 +37,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../test/features/autotrack/fake_autotrack_platform.dart'; // ignore: always_use_package_imports
+import '../../test/features/social/fake_social.dart'; // ignore: always_use_package_imports
 import '../../test/features/sync/fake_cloud.dart'; // ignore: always_use_package_imports
 import '../../test/helpers/pump_app.dart'
     show FakeSubscriptions; // ignore: always_use_package_imports
@@ -50,6 +62,87 @@ class _NoReminders implements ReminderScheduler {
   @override
   Stream<String> get taps => const Stream.empty();
 }
+
+const _bankApps = [
+  InstalledApp(packageName: 'com.meezanbank.app', name: 'Meezan Bank'),
+  InstalledApp(packageName: 'pk.com.telenor.phoenix', name: 'Easypaisa'),
+  InstalledApp(packageName: 'com.techlogix.mobilinkcustomer', name: 'JazzCash'),
+];
+
+/// Ayesha with three friends, a request, two shared bills and a challenge.
+Future<CloudServices> _socialDemo() async {
+  final server = FakeSocialServer();
+  final names = {
+    'me': 'Ayesha Khan',
+    'danyal': 'Danyal Yameen',
+    'sara': 'Sara Ahmed',
+    'omar': 'Omar Ali',
+    'lena': 'Lena Fischer',
+  };
+  for (final e in names.entries) {
+    await server.as(e.key).setName(e.value);
+  }
+  final me = server.as('me');
+  final myCode = (await me.me())!.code;
+  for (final id in ['danyal', 'sara', 'omar']) {
+    await server.as(id).addFriend(myCode);
+    await me.respondFriend(id, accept: true);
+  }
+  await server.as('lena').addFriend(myCode);
+  final now = DateTime.now();
+  for (final (id, ago) in [
+    ('danyal', const Duration(minutes: 2)),
+    ('sara', const Duration(hours: 3)),
+    ('omar', const Duration(days: 2)),
+  ]) {
+    final p = server.profiles[id]!;
+    server.profiles[id] = SocialProfile(
+      id: id,
+      name: p.name,
+      code: p.code,
+      lastSeen: now.subtract(ago),
+    );
+  }
+  await server
+      .as('danyal')
+      .createBill(
+        title: 'Pizza night',
+        totalMinor: 450000,
+        currency: 'PKR',
+        occurredAt: now,
+        mode: SplitMode.equal,
+        friendIds: ['me'],
+      );
+  final wheel = await me.createBill(
+    title: 'Friday dinner',
+    totalMinor: 1200000,
+    currency: 'PKR',
+    occurredAt: now,
+    mode: SplitMode.wheel,
+    friendIds: ['danyal', 'sara', 'omar'],
+  );
+  for (final id in ['danyal', 'sara', 'omar']) {
+    await server.as(id).respondBill(wheel, accept: true);
+  }
+  final challenge = await me.createChallenge(
+    name: 'Save 20% this month',
+    targetPercent: 20,
+    friendIds: ['danyal', 'sara'],
+  );
+  await server.as('danyal').respondChallenge(challenge, accept: true);
+  await server.as('sara').respondChallenge(challenge, accept: true);
+  await server.as('danyal').reportProgress(challenge, 14);
+  await server.as('sara').reportProgress(challenge, 22);
+  _wheelBill = wheel;
+  return CloudServices(
+    auth: FakeCloudAuth(
+      user: const CloudUser(id: 'me', email: 'ayesha@example.com'),
+    ),
+    social: me,
+  );
+}
+
+String _wheelBill = '';
 
 class _FixedRegion implements RegionDetector {
   const _FixedRegion(this.country);
@@ -124,6 +217,7 @@ Future<GlobalKey> _pumpApp(
   Subscriptions subscriptions = const UnavailableSubscriptions(),
   CloudServices cloud = const CloudServices.none(),
   bool logoIntro = false,
+  AutoTrackPlatform? autoTrack,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -148,6 +242,7 @@ Future<GlobalKey> _pumpApp(
         subscriptions: subscriptions,
         cloud: cloud,
         showLogoIntro: logoIntro,
+        autoTrack: autoTrack ?? FakeAutoTrackPlatform(apps: _bankApps),
       ),
     ),
   );
@@ -432,14 +527,8 @@ void main() {
     final key = await _pumpApp(
       tester,
       size: phone,
-      location: AppRoutes.profile,
+      settings: const {SettingsKeys.themeMode: 'dark'},
     );
-    await tester.tap(find.text('Appearance'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Home'));
-    await tester.pumpAndSettle();
     await _capture(tester, key, '10_home_dark');
 
     final empty = await _pumpApp(tester, size: phone, demoData: false);
@@ -449,5 +538,174 @@ void main() {
   _screenshot('tablet', (tester) async {
     final key = await _pumpApp(tester, size: const Size(1194, 834));
     await _capture(tester, key, '12_tablet_home');
+  });
+
+  _screenshot('more add screens', (tester) async {
+    var key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.addTransaction(TransactionType.income),
+    );
+    await _capture(tester, key, '30_add_income');
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.addTransaction(TransactionType.transfer),
+    );
+    await _capture(tester, key, '31_add_transfer');
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.createBudget(DateTime.now()),
+    );
+    await _capture(tester, key, '32_create_budget');
+    key = await _pumpApp(tester, size: phone, location: AppRoutes.currency);
+    await _capture(tester, key, '33_currency');
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.pro,
+      subscriptions: FakeSubscriptions(),
+    );
+    await _capture(tester, key, '34_pro_paywall');
+    key = await _pumpApp(tester, size: phone, location: ImportPage.route);
+    await _capture(tester, key, '35_import');
+  });
+
+  _screenshot('auto tracking', (tester) async {
+    var key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AppRoutes.autoTrack,
+      settings: {'autotrack_links': '{"com.meezanbank.app":"bank"}'},
+    );
+    await _capture(tester, key, '36_autotrack');
+    await tester.tap(find.text('Link a bank app'));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '37_second_bank_needs_pro');
+
+    final now = DateTime.now();
+    FakeAutoTrackPlatform withPayments() =>
+        FakeAutoTrackPlatform(apps: _bankApps)
+          ..pending.addAll([
+            CapturedNotification(
+              key: 'k1',
+              packageName: 'com.meezanbank.app',
+              appName: 'Meezan Bank',
+              title: 'Debit alert',
+              text: 'PKR 2,350.00 debited from your account at Zorblax Store',
+              postedAt: now,
+            ),
+            CapturedNotification(
+              key: 'k2',
+              packageName: 'com.meezanbank.app',
+              appName: 'Meezan Bank',
+              title: 'Credit alert',
+              text: 'PKR 15,000.00 credited to your account from Hamza Traders',
+              postedAt: now,
+            ),
+          ]);
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      autoTrack: withPayments(),
+      settings: {'autotrack_links': '{"com.meezanbank.app":"bank"}'},
+    );
+    await _capture(tester, key, '38_home_auto_banner');
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: AutoTrackPage.reviewRoute,
+      autoTrack: withPayments(),
+      settings: {'autotrack_links': '{"com.meezanbank.app":"bank"}'},
+    );
+    await _capture(tester, key, '39_auto_review');
+  });
+
+  _screenshot('success and rate', (tester) async {
+    final key = await _pumpApp(tester, size: phone);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    for (final kind in SuccessKind.values) {
+      unawaited(showSuccess(nav, kind: kind, name: 'New laptop'));
+      await tester.pumpAndSettle();
+      await _capture(tester, key, '40_success_${kind.name}');
+      nav.pop();
+      await tester.pumpAndSettle();
+    }
+    unawaited(showRateSheet(tester.element(find.text('Dashboard'))));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '41_rate_sheet');
+  });
+
+  _screenshot('friends', (tester) async {
+    var key = await _pumpApp(
+      tester,
+      size: phone,
+      location: FriendsPage.route,
+      cloud: CloudServices(
+        auth: FakeCloudAuth(),
+        social: FakeSocialServer().as('x'),
+      ),
+    );
+    await _capture(tester, key, '50_friends_signed_out');
+
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: FriendsPage.route,
+      cloud: CloudServices(
+        auth: FakeCloudAuth(
+          user: const CloudUser(id: 'new', email: 'new@example.com'),
+        ),
+        social: FakeSocialServer().as('new'),
+      ),
+    );
+    await _capture(tester, key, '51_friends_set_up_profile');
+
+    final cloud = await _socialDemo();
+    key = await _pumpApp(
+      tester,
+      size: const Size(390, 2000),
+      location: FriendsPage.route,
+      cloud: cloud,
+    );
+    await _capture(tester, key, '52_friends');
+
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: FriendsPage.route,
+      cloud: cloud,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Last online and picture'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Last online and picture'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selected friends'));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '53_privacy');
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pumpAndSettle();
+
+    key = await _pumpApp(
+      tester,
+      size: phone,
+      location: FriendsPage.route,
+      cloud: cloud,
+    );
+    await tester.tap(find.text('Split a bill'));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '54_split_bill');
+
+    key = await _pumpApp(
+      tester,
+      size: const Size(390, 1100),
+      location: BillPage.routeFor(_wheelBill),
+      cloud: cloud,
+    );
+    await _capture(tester, key, '55_wheel_ready');
   });
 }
