@@ -40,6 +40,7 @@ import 'package:expense_tracker/features/reminders/presentation/daily_review_cub
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:expense_tracker/features/social/presentation/social_cubit.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:expense_tracker/features/sync/presentation/sync_cubit.dart';
 import 'package:expense_tracker/features/transactions/data/pdfrx_page_renderer.dart';
@@ -264,6 +265,19 @@ class _AppState extends State<App> {
               _autoTrackHasItems = () =>
                   cubit.state.review.isNotEmpty ||
                   cubit.state.filled.isNotEmpty;
+              return cubit;
+            },
+          ),
+          BlocProvider(
+            lazy: false,
+            create: (_) {
+              final cubit = SocialCubit(
+                auth: widget.cloud.auth,
+                ledger: widget.ledgerRepository,
+                settings: widget.settings,
+                repository: widget.cloud.social,
+              );
+              unawaited(cubit.refresh());
               return cubit;
             },
           ),

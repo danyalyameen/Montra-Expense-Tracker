@@ -16,6 +16,7 @@ import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/pro/data/revenuecat_subscriptions.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
+import 'package:expense_tracker/features/social/data/supabase_social.dart';
 import 'package:expense_tracker/features/sync/data/drift_change_log.dart';
 import 'package:expense_tracker/features/sync/data/supabase_cloud.dart';
 import 'package:expense_tracker/features/sync/data/tracked_ledger_repository.dart';
@@ -107,6 +108,7 @@ Future<void> configureDependencies(AppConfig config) async {
       ),
       localWrites: ledger.localWrites,
       ai: GeminiCategorizer(client),
+      social: SupabaseSocial(client),
     );
   }
 
