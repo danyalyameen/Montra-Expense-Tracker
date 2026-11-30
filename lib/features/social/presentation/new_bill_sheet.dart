@@ -6,10 +6,13 @@ import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_segmented.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
+import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/features/scan/domain/qr_payment.dart';
+import 'package:expense_tracker/features/scan/presentation/qr_scanner.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/social/domain/social.dart';
 import 'package:expense_tracker/features/social/presentation/friends_page.dart';
@@ -43,6 +46,23 @@ class _NewBillState extends State<_NewBill> {
   late SplitMode _mode = widget.mode;
   final Set<String> _chosen = {};
   bool _saving = false;
+  int _scans = 0;
+
+  Future<void> _scan() async {
+    final r = await scanQr(context, hint: 'Point at the QR code on the bill');
+    if (!mounted || r == null) return;
+    if (r is! ScannedPayment || (r.amount == null && r.payee == null)) {
+      AppToast.show(context, 'No bill found in that QR code');
+      return;
+    }
+    setState(() {
+      if (r.amount case final a? when a.currency.code == _currency.code) {
+        _amount = a.toInputString();
+      }
+      if (r.payee case final p?) _title = p;
+      _scans++;
+    });
+  }
 
   Currency get _currency => context.read<CurrencyCubit>().state.currency;
   Money? get _total => Money.tryParse(_amount, _currency);
@@ -91,13 +111,25 @@ class _NewBillState extends State<_NewBill> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            icon: const Icon(AppIcons.scan, size: 18),
+            label: const Text('Scan the bill’s QR'),
+            onPressed: () => unawaited(_scan()),
+          ),
+        ),
         AppTextField(
+          key: ValueKey('title-$_scans'),
+          initialValue: _title,
           hint: 'What was it? e.g. Dinner at Nando’s',
           maxLength: 60,
           onChanged: (v) => setState(() => _title = v),
         ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
+          key: ValueKey('total-$_scans'),
+          initialValue: _amount,
           hint: 'Total (${_currency.code})',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (v) => setState(() => _amount = v),

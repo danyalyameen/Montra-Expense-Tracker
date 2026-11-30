@@ -22,6 +22,8 @@ import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
+import 'package:expense_tracker/features/scan/domain/qr_payment.dart';
+import 'package:expense_tracker/features/scan/presentation/qr_scanner.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -99,6 +101,7 @@ extension PumpApp on WidgetTester {
     CloudServices cloud = const CloudServices.none(),
     AutoTrackPlatform autoTrack = const UnsupportedAutoTrack(),
     SharedFiles sharedFiles = const NoSharedFiles(),
+    QrScanner qrScanner = const FakeQrScanner(null),
 
     /// Shows the first-launch analytics question; otherwise it counts as
     /// already answered (Deny) so it does not cover the screen under test.
@@ -133,6 +136,7 @@ extension PumpApp on WidgetTester {
         cloud: cloud,
         autoTrack: autoTrack,
         sharedFiles: sharedFiles,
+        qrScanner: qrScanner,
       ),
     );
     if (settle) {
@@ -372,4 +376,16 @@ class FakeSubscriptions implements Subscriptions {
 
   @override
   Future<Uri?> manageUrl() async => null;
+}
+
+/// "Scans" [raw] (null: the user closed the scanner).
+class FakeQrScanner implements QrScanner {
+  const FakeQrScanner(this.raw);
+  final String? raw;
+
+  @override
+  Future<ScanResult?> scan(
+    BuildContext context, {
+    required String hint,
+  }) async => raw == null ? null : QrPayment.parse(raw!);
 }

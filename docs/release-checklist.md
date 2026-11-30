@@ -91,6 +91,15 @@ notification permission asked only when reminders are turned on.
 - [ ] Test it on a real phone with the bank apps you use (Monzo, Revolut,
       etc.): each bank words its notifications differently.
 
+- [ ] Friend invite links: host `docs/web/tilly/invite/index.html` at
+      `https://devnestlab.com/tilly/invite/` (route `/tilly/invite/*` to it)
+      and `docs/web/.well-known/assetlinks.json` at
+      `https://devnestlab.com/.well-known/assetlinks.json`, with the SHA-256
+      of the app signing key from Play Console → Setup → App signing. Then
+      links open Tilly directly; new people go to Play with the invite.
+- [ ] Camera: used only to scan QR codes (bills, invoices, friends' codes).
+      Nothing from the camera is stored or sent.
+
 ## Data safety answers
 
 Data collected or shared, as Play defines it (data that only stays on the

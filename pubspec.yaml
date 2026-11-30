@@ -50,6 +50,9 @@ dependencies:
   # PDF receipts become a JPEG image like photos.
   image: 4.13.1
   in_app_review: 2.0.12
+  # Scanning payment QR codes and friends' invite codes; showing yours.
+  mobile_scanner: 7.5.0
+  qr_flutter: ^4.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

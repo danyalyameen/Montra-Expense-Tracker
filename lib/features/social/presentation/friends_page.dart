@@ -15,6 +15,8 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/features/scan/domain/qr_payment.dart';
+import 'package:expense_tracker/features/scan/presentation/qr_scanner.dart';
 import 'package:expense_tracker/features/social/data/invite_links.dart';
 import 'package:expense_tracker/features/social/domain/social.dart';
 import 'package:expense_tracker/features/social/presentation/bill_page.dart';
@@ -25,6 +27,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Friends: your code, requests, shared bills (equal or the wheel) and
@@ -226,6 +229,12 @@ class _FriendsPageState extends State<FriendsPage> {
               onTap: () => unawaited(shareInvite(context)),
             ),
             GroupedRow(
+              icon: AppIcons.scan,
+              title: 'Scan a friend’s QR',
+              subtitle: 'From their Friends screen, side by side',
+              onTap: () => unawaited(scanFriend(context)),
+            ),
+            GroupedRow(
               icon: AppIcons.add,
               title: 'Add with a code',
               subtitle: 'For friends who already use ${Brand.appName}',
@@ -361,6 +370,52 @@ Future<void> shareInvite(BuildContext context) async {
   );
 }
 
+/// Your invite as a QR code, for a friend standing next to you.
+Future<void> showMyQr(BuildContext context) async {
+  final token = await context.read<SocialCubit>().inviteToken();
+  if (token == null || !context.mounted) return;
+  await showGlassSheet<void>(
+    context,
+    title: 'Your QR code',
+    builder: (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFFFF),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: QrImageView(
+            data: InviteUrls.link(token),
+            size: 220,
+            backgroundColor: const Color(0xFFFFFFFF),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          'Your friend scans this in ${Brand.appName} (Friends → Scan a '
+          'friend’s QR), or with their camera to get the app.',
+          textAlign: TextAlign.center,
+          style: sheetContext.textStyles.subheadline,
+        ),
+      ],
+    ),
+  );
+}
+
+/// Scans a friend's QR code and makes you friends.
+Future<void> scanFriend(BuildContext context) async {
+  final cubit = context.read<SocialCubit>();
+  final r = await scanQr(context, hint: 'Point at your friend’s Tilly QR code');
+  if (!context.mounted || r == null) return;
+  if (r is! ScannedInvite) {
+    AppToast.show(context, 'That is not a Tilly friend code');
+    return;
+  }
+  await cubit.rememberInvite(r.token);
+}
+
 class _CodeCard extends StatelessWidget {
   const _CodeCard({required this.me});
 
@@ -399,6 +454,11 @@ class _CodeCard extends StatelessWidget {
               await Clipboard.setData(ClipboardData(text: me.code));
               if (context.mounted) AppToast.show(context, 'Code copied');
             },
+          ),
+          GlassIconButton(
+            icon: AppIcons.scan,
+            semanticLabel: 'Show my QR code',
+            onPressed: () => unawaited(showMyQr(context)),
           ),
           GlassIconButton(
             icon: AppIcons.link,

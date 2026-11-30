@@ -16,12 +16,15 @@ import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/responsive/responsive_content.dart';
+import 'package:expense_tracker/features/autotrack/domain/category_guesser.dart';
 import 'package:expense_tracker/features/engagement/presentation/success_page.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_ui.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/pickers.dart';
 import 'package:expense_tracker/features/ledger/presentation/widgets/transaction_widgets.dart';
+import 'package:expense_tracker/features/scan/domain/qr_payment.dart';
+import 'package:expense_tracker/features/scan/presentation/qr_scanner.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:expense_tracker/features/transactions/presentation/add/add_transaction_cubit.dart';
@@ -180,7 +183,7 @@ class _AddTransactionView extends StatelessWidget {
                     // Like the original app: the amount sits right above
                     // the form, within thumb reach.
                     const Spacer(),
-                    const _AmountInput(),
+                    _AmountInput(key: ValueKey(state.scans)),
                     _FormSheet(onSave: () => _save(context)),
                   ],
                 ),
@@ -194,7 +197,7 @@ class _AddTransactionView extends StatelessWidget {
 }
 
 class _AmountInput extends StatefulWidget {
-  const _AmountInput();
+  const _AmountInput({super.key});
 
   @override
   State<_AmountInput> createState() => _AmountInputState();
@@ -379,11 +382,23 @@ class _FormSheet extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
               ],
               AppTextField(
+                key: ValueKey('note-${state.scans}'),
                 hint: 'Description',
                 maxLength: 120,
                 initialValue: state.note,
                 onChanged: cubit.noteChanged,
               ),
+              if (state.type == TransactionType.expense) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: const Icon(AppIcons.scan, size: 18),
+                    label: const Text('Scan a bill or invoice QR'),
+                    onPressed: () => unawaited(_scan(context)),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               if (isTransfer)
                 _TransferWallets(
@@ -553,4 +568,35 @@ class _FrequentCategories extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Reads an invoice or bill QR (EPC/GiroCode, Swiss QR-bill, shop QR) and
+/// fills the amount, the payee as the description and a likely category.
+Future<void> _scan(BuildContext context) async {
+  final cubit = context.read<AddTransactionCubit>();
+  final result = await scanQr(
+    context,
+    hint: 'Point at the QR code on a bill or invoice',
+  );
+  if (!context.mounted || result == null) return;
+  if (result is! ScannedPayment ||
+      (result.amount == null && result.payee == null)) {
+    AppToast.show(context, 'No payment found in that QR code');
+    return;
+  }
+  final amount = result.amount;
+  if (amount != null && amount.currency.code != cubit.currency.code) {
+    AppToast.show(context, 'That bill is in ${amount.currency.code}');
+  }
+  cubit.applyScan(
+    amountText: amount != null && amount.currency.code == cubit.currency.code
+        ? amount.toInputString()
+        : null,
+    note: result.payee,
+    categoryId: CategoryGuesser.guess(
+      type: TransactionType.expense,
+      merchant: result.payee,
+      text: result.reference ?? '',
+    ),
+  );
 }

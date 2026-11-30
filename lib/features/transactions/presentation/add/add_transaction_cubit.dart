@@ -24,6 +24,7 @@ final class AddTransactionState extends Equatable {
     this.status = SaveStatus.editing,
     this.showErrors = false,
     this.wasFirstTransaction = false,
+    this.scans = 0,
   });
 
   final TransactionType type;
@@ -46,6 +47,9 @@ final class AddTransactionState extends Equatable {
   /// True when this save created the user's very first transaction.
   final bool wasFirstTransaction;
 
+  /// Bumped when a scanned QR fills the form, so its fields refresh.
+  final int scans;
+
   AddTransactionState copyWith({
     String? amountText,
     String? Function()? categoryId,
@@ -57,6 +61,7 @@ final class AddTransactionState extends Equatable {
     SaveStatus? status,
     bool? showErrors,
     bool? wasFirstTransaction,
+    int? scans,
   }) => AddTransactionState(
     type: type,
     amountText: amountText ?? this.amountText,
@@ -69,6 +74,7 @@ final class AddTransactionState extends Equatable {
     status: status ?? this.status,
     showErrors: showErrors ?? this.showErrors,
     wasFirstTransaction: wasFirstTransaction ?? this.wasFirstTransaction,
+    scans: scans ?? this.scans,
   );
 
   @override
@@ -84,6 +90,7 @@ final class AddTransactionState extends Equatable {
     status,
     showErrors,
     wasFirstTransaction,
+    scans,
   ];
 }
 
@@ -189,6 +196,20 @@ class AddTransactionCubit extends Cubit<AddTransactionState> {
       emit(state.copyWith(receiptPath: () => path));
 
   void amountChanged(String text) => emit(state.copyWith(amountText: text));
+
+  /// Fills the form from a scanned payment QR (amount, payee as the note,
+  /// and a category guessed from the payee unless one is chosen).
+  void applyScan({String? amountText, String? note, String? categoryId}) =>
+      emit(
+        state.copyWith(
+          amountText: amountText,
+          note: note,
+          categoryId: state.categoryId == null && categoryId != null
+              ? () => categoryId
+              : null,
+          scans: state.scans + 1,
+        ),
+      );
   void noteChanged(String text) => emit(state.copyWith(note: text));
   void categorySelected(String id) =>
       emit(state.copyWith(categoryId: () => id));

@@ -38,6 +38,7 @@ import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/presentation/daily_review_cubit.dart';
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
+import 'package:expense_tracker/features/scan/presentation/qr_scanner.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
 import 'package:expense_tracker/features/social/data/invite_links.dart';
@@ -76,6 +77,7 @@ class App extends StatefulWidget {
     this.pdfPages = const PdfrxPageRenderer(),
     this.storeReview = const NoStoreReview(),
     this.inviteLinks = const NoInviteLinks(),
+    this.qrScanner = const CameraQrScanner(),
     super.key,
   });
 
@@ -109,6 +111,9 @@ class App extends StatefulWidget {
 
   /// Friend invite links and Play install referrers.
   final InviteLinks inviteLinks;
+
+  /// Reads QR codes with the camera.
+  final QrScanner qrScanner;
 
   /// The logo animation on a cold start (off in tests).
   final bool showLogoIntro;
@@ -211,6 +216,7 @@ class _AppState extends State<App> {
         RepositoryProvider.value(value: widget.analytics),
         RepositoryProvider<PdfTextReader>.value(value: widget.pdfText),
         RepositoryProvider<PdfPageRenderer>.value(value: widget.pdfPages),
+        RepositoryProvider<QrScanner>.value(value: widget.qrScanner),
         RepositoryProvider(
           create: (_) => Engagement(
             store: EngagementStore(widget.settings),
