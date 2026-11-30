@@ -34,6 +34,10 @@ final class SupabaseSocial implements SocialRepository {
     if (s.contains('at least two')) {
       return 'The wheel needs at least two people.';
     }
+    if (s.contains('invite link has expired')) {
+      return 'This invite link has expired. Ask for a new one.';
+    }
+    if (s.contains('your own invite')) return 'That is your own invite link.';
     if (s.contains('nothing to answer')) {
       return 'This has already been answered.';
     }
@@ -61,6 +65,15 @@ final class SupabaseSocial implements SocialRepository {
 
   @override
   Future<void> touch() => _guard(() => _client.rpc<void>('touch_last_seen'));
+
+  @override
+  Future<String> createInvite() =>
+      _guard(() => _client.rpc<String>('create_invite'));
+
+  @override
+  Future<String> acceptInvite(String token) => _guard(
+    () => _client.rpc<String>('accept_invite', params: {'p_token': token}),
+  );
 
   @override
   Future<SocialProfile?> me() => _guard(() async {

@@ -15,6 +15,7 @@ import 'package:expense_tracker/features/import/data/shared_files.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
+import 'package:expense_tracker/features/social/data/invite_links.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -67,6 +68,7 @@ Future<void> bootstrap() async {
       autoTrack: MethodChannelAutoTrack(),
       sharedFiles: MethodChannelSharedFiles(),
       storeReview: const PlayStoreReview(),
+      inviteLinks: MethodChannelInviteLinks(),
     ),
   );
 }

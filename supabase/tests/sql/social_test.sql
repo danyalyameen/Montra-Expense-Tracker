@@ -143,3 +143,19 @@ select pg_temp.ok(
   (select last_seen_at from public.profiles where id = :'bob') is not null,
   'friends see last seen');
 reset role;
+
+-- Invite links make friends at once; unknown or own links are refused.
+insert into auth.users (id) values ('d0000000-0000-4000-8000-00000000000d');
+set role authenticated;
+set request.jwt.claim.sub = :'bob';
+select public.create_invite() as invite \gset
+select pg_temp.ok(public.create_invite() = :'invite', 'one active link');
+select pg_temp.fails(format('select public.accept_invite(%L)', :'invite'), 'own link');
+set request.jwt.claim.sub = 'd0000000-0000-4000-8000-00000000000d';
+select pg_temp.fails(format('select public.accept_invite(%L)', :'invite'), 'needs a name first');
+select public.set_profile('Dee');
+select pg_temp.ok(public.accept_invite(:'invite') = 'Bob', 'returns the inviter');
+select pg_temp.fails('select public.accept_invite(''0000000000000000'')', 'unknown link');
+reset role;
+select pg_temp.ok(
+  public.are_friends('d0000000-0000-4000-8000-00000000000d', :'bob'::uuid), 'now friends');

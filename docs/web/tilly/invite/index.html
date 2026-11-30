@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Host at https://devnestlab.com/tilly/invite/ and route /tilly/invite/*
+     here (e.g. a rewrite on Cloudflare Pages: /tilly/invite/* -> this file).
+     With Tilly installed, Android opens the app directly (App Links). Without
+     it, this page sends people to Google Play with the invite in the
+     referrer, so they become friends after signing up. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join me on Tilly</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0C7D6D;color:#fff;margin:0;
+       min-height:100vh;display:grid;place-items:center;text-align:center}
+  main{padding:24px;max-width:420px}
+  a{display:inline-block;margin-top:24px;background:#fff;color:#0C7D6D;
+    padding:14px 24px;border-radius:999px;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>A friend invited you to Tilly</h1>
+  <p>Split bills, spin the wheel to see who treats everyone, and save together.</p>
+  <a id="get" href="https://play.google.com/store/apps/details?id=com.devnestlab.tilly">Get Tilly on Google Play</a>
+</main>
+<script>
+  // The token is the last part of the path: /tilly/invite/<token>
+  var t = location.pathname.split('/').filter(Boolean).pop() || '';
+  if (/^[a-z0-9]{16}$/.test(t)) {
+    var play = 'https://play.google.com/store/apps/details?id=com.devnestlab.tilly'
+      + '&referrer=' + encodeURIComponent('invite=' + t);
+    document.getElementById('get').href = play;
+    if (/Android/i.test(navigator.userAgent)) location.replace(play);
+  }
+</script>
+</body>
+</html>

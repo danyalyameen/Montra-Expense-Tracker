@@ -21,7 +21,15 @@ final class SocialState extends Equatable {
     this.bills = const [],
     this.challenges = const [],
     this.message,
+    this.notice,
+    this.invitePending = false,
   });
+
+  /// Good news to show once ("You and Ann are now friends").
+  final String? notice;
+
+  /// An invite link is waiting for sign-up to be used.
+  final bool invitePending;
 
   /// This build has Tilly's server.
   final bool available;
@@ -76,6 +84,8 @@ final class SocialState extends Equatable {
     List<SharedBill>? bills,
     List<SavingsChallenge>? challenges,
     String? Function()? message,
+    String? Function()? notice,
+    bool? invitePending,
   }) => SocialState(
     available: available ?? this.available,
     userId: userId != null ? userId() : this.userId,
@@ -86,6 +96,8 @@ final class SocialState extends Equatable {
     bills: bills ?? this.bills,
     challenges: challenges ?? this.challenges,
     message: message != null ? message() : this.message,
+    notice: notice != null ? notice() : this.notice,
+    invitePending: invitePending ?? this.invitePending,
   );
 
   @override
@@ -99,6 +111,8 @@ final class SocialState extends Equatable {
     bills,
     challenges,
     message,
+    notice,
+    invitePending,
   ];
 }
 
@@ -117,6 +131,7 @@ class SocialCubit extends Cubit<SocialState> {
          SocialState(
            available: repository != null,
            userId: _auth.currentUser?.id,
+           invitePending: _settings.read('social_invite') != null,
          ),
        ) {
     _sub = _auth.changes.listen((u) {
@@ -135,6 +150,62 @@ class SocialCubit extends Cubit<SocialState> {
   late final StreamSubscription<CloudUser?> _sub;
 
   static const String _appliedKey = 'social_applied';
+  static const String _inviteKey = 'social_invite';
+
+  /// Keeps an invite token until the user has an account and a name.
+  Future<void> rememberInvite(String token) async {
+    await _settings.write(_inviteKey, token);
+    if (!isClosed) emit(state.copyWith(invitePending: true));
+    await refresh();
+  }
+
+  Future<void> _useInvite() async {
+    final token = _settings.read(_inviteKey);
+    final repo = _repo;
+    if (token == null || repo == null || state.me == null) return;
+    try {
+      final name = await repo.acceptInvite(token);
+      await _settings.write(_inviteKey, null);
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          invitePending: false,
+          notice: () => 'You and $name are now friends',
+        ),
+      );
+      final friends = await repo.friends();
+      if (!isClosed) emit(state.copyWith(friends: friends));
+    } on SocialException catch (e) {
+      await _settings.write(_inviteKey, null);
+      if (!isClosed) {
+        emit(state.copyWith(invitePending: false, message: () => e.message));
+      }
+    } on Object {
+      // Offline: try again on the next refresh.
+    }
+  }
+
+  /// The link to send friends; null when it cannot be made now.
+  Future<String?> inviteToken() async {
+    final repo = _repo;
+    if (repo == null) return null;
+    try {
+      return await repo.createInvite();
+    } on SocialException catch (e) {
+      if (!isClosed) emit(state.copyWith(message: () => e.message));
+    } on Object {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            message: () => 'Could not reach Tilly. Check your connection.',
+          ),
+        );
+      }
+    }
+    return null;
+  }
+
+  void clearNotice() => emit(state.copyWith(notice: () => null));
 
   /// Loads everything; quietly does nothing when signed out or offline.
   Future<void> refresh() async {
@@ -165,6 +236,7 @@ class SocialCubit extends Cubit<SocialState> {
           message: () => null,
         ),
       );
+      await _useInvite();
       await _applySettled();
       await _reportProgress();
     } on Object catch (e) {

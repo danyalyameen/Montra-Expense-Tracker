@@ -200,4 +200,17 @@ void main() {
     expect(server.reported['$id:ann'], closeTo(20, 0.01));
     expect(server.reported['$id:bob'], closeTo(20, 0.01));
   });
+
+  test('an invite link makes friends once the new user has a name', () async {
+    final token = (await ann.cubit.inviteToken())!;
+    final dee = Person(server, 'dee');
+    await dee.cubit.rememberInvite(token);
+    expect(dee.state.invitePending, isTrue);
+    expect(dee.state.accepted, isEmpty);
+    await dee.cubit.setName('Dee');
+    expect(dee.state.invitePending, isFalse);
+    expect(dee.state.notice, 'You and Ann are now friends');
+    expect(dee.state.accepted.single.profile.name, 'Ann');
+    await dee.cubit.close();
+  });
 }

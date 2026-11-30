@@ -15,6 +15,7 @@ import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/features/social/data/invite_links.dart';
 import 'package:expense_tracker/features/social/domain/social.dart';
 import 'package:expense_tracker/features/social/presentation/bill_page.dart';
 import 'package:expense_tracker/features/social/presentation/new_bill_sheet.dart';
@@ -89,6 +90,14 @@ class _FriendsPageState extends State<FriendsPage> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<SocialCubit>().state;
+    final notice = state.notice;
+    if (notice != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        AppToast.show(context, notice);
+        context.read<SocialCubit>().clearNotice();
+      });
+    }
     final message = state.message;
     if (message != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -110,7 +119,7 @@ class _FriendsPageState extends State<FriendsPage> {
         ],
       );
     }
-    if (!state.signedIn) return const _SignedOut();
+    if (!state.signedIn) return _SignedOut(invited: state.invitePending);
     if (state.loaded && state.me == null) return const _ChooseName();
     if (!state.loaded) {
       return _friendsScaffold(
@@ -211,8 +220,15 @@ class _FriendsPageState extends State<FriendsPage> {
                 subtitle: 'Request sent',
               ),
             GroupedRow(
+              icon: AppIcons.link,
+              title: 'Invite with a link',
+              subtitle: 'They become your friend when they open it',
+              onTap: () => unawaited(shareInvite(context)),
+            ),
+            GroupedRow(
               icon: AppIcons.add,
-              title: 'Add a friend',
+              title: 'Add with a code',
+              subtitle: 'For friends who already use ${Brand.appName}',
               onTap: _addFriend,
             ),
           ],
@@ -331,6 +347,20 @@ class _YesNo extends StatelessWidget {
   );
 }
 
+/// Shares the user's invite link. Whoever opens it, and signs up if they
+/// are new, becomes their friend at once.
+Future<void> shareInvite(BuildContext context) async {
+  final token = await context.read<SocialCubit>().inviteToken();
+  if (token == null) return;
+  await SharePlus.instance.share(
+    ShareParams(
+      text:
+          'Split bills and spin the wheel with me on ${Brand.appName}: '
+          '${InviteUrls.link(token)}',
+    ),
+  );
+}
+
 class _CodeCard extends StatelessWidget {
   const _CodeCard({required this.me});
 
@@ -371,17 +401,9 @@ class _CodeCard extends StatelessWidget {
             },
           ),
           GlassIconButton(
-            icon: AppIcons.export,
+            icon: AppIcons.link,
             semanticLabel: 'Invite a friend',
-            onPressed: () => unawaited(
-              SharePlus.instance.share(
-                ShareParams(
-                  text:
-                      'Split bills with me on ${Brand.appName}. Add me with '
-                      'my code: ${me.code}',
-                ),
-              ),
-            ),
+            onPressed: () => unawaited(shareInvite(context)),
           ),
         ],
       ),
@@ -559,7 +581,10 @@ class _Challenges extends StatelessWidget {
 }
 
 class _SignedOut extends StatelessWidget {
-  const _SignedOut();
+  const _SignedOut({required this.invited});
+
+  /// They opened a friend's invite link: say so.
+  final bool invited;
 
   @override
   Widget build(BuildContext context) {
@@ -575,10 +600,19 @@ class _SignedOut extends StatelessWidget {
         const Center(child: Avatar(name: 'Tilly Friends', size: 72)),
         const SizedBox(height: AppSpacing.xl),
         Text(
-          'Split bills with friends',
+          invited ? 'A friend invited you' : 'Split bills with friends',
           textAlign: TextAlign.center,
           style: styles.title2,
         ),
+        if (invited) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Create an account and choose your name: you will be friends '
+            'straight away.',
+            textAlign: TextAlign.center,
+            style: styles.callout,
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         Text(
           'Share a bill equally, or spin the wheel to see who treats '

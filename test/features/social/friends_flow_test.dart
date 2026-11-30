@@ -53,7 +53,8 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Your code: '), findsOneWidget);
-    expect(find.text('Add a friend'), findsWidgets);
+    expect(find.text('Invite with a link'), findsOneWidget);
+    expect(find.text('Split a bill'), findsOneWidget);
   });
 
   testWidgets('the wheel chose you: a happy card, and it is recorded', (

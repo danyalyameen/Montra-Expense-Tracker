@@ -40,7 +40,7 @@ class SharedFileChannel(private val activity: Activity, messenger: BinaryMesseng
     private fun uriOf(intent: Intent?): Uri? {
         if (intent == null) return null
         return when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" }
             Intent.ACTION_SEND ->
                 if (Build.VERSION.SDK_INT >= 33) {
                     intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)

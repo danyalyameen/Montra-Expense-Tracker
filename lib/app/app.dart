@@ -40,6 +40,9 @@ import 'package:expense_tracker/features/reminders/presentation/daily_review_cub
 import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:expense_tracker/features/social/data/invite_links.dart';
+import 'package:expense_tracker/features/social/presentation/friends_page.dart';
+import 'package:expense_tracker/features/social/presentation/invite_runner.dart';
 import 'package:expense_tracker/features/social/presentation/social_cubit.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:expense_tracker/features/sync/presentation/sync_cubit.dart';
@@ -72,6 +75,7 @@ class App extends StatefulWidget {
     this.sharedFiles = const NoSharedFiles(),
     this.pdfPages = const PdfrxPageRenderer(),
     this.storeReview = const NoStoreReview(),
+    this.inviteLinks = const NoInviteLinks(),
     super.key,
   });
 
@@ -102,6 +106,9 @@ class App extends StatefulWidget {
 
   /// Google Play's review dialog and store page.
   final StoreReview storeReview;
+
+  /// Friend invite links and Play install referrers.
+  final InviteLinks inviteLinks;
 
   /// The logo animation on a cold start (off in tests).
   final bool showLogoIntro;
@@ -310,31 +317,35 @@ class _AppState extends State<App> {
           ),
         ],
         child: RecurringAutoPost(
-          child: AutoTrackRunner(
-            onOpenReview: () =>
-                unawaited(_router.push(AutoTrackPage.reviewRoute)),
-            child: BlocBuilder<ThemeModeCubit, ThemeMode>(
-              builder: (context, themeMode) => MaterialApp.router(
-                title: Brand.appName,
-                debugShowCheckedModeBanner: false,
-                themeMode: themeMode,
-                theme: buildMaterialTheme(AppThemeData.light),
-                darkTheme: buildMaterialTheme(AppThemeData.dark),
-                routerConfig: _router,
-                builder: (context, child) => AppTheme(
-                  data: AppThemeData.forBrightness(
-                    Theme.of(context).brightness,
-                  ),
-                  // Respect the user's text size, but cap it so layouts stay
-                  // usable.
-                  child: MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 2,
-                    // Locked first, then the one-time analytics question.
-                    child: TillyLogoIntro(
-                      enabled: widget.showLogoIntro,
-                      child: AppLockGate(
-                        child: AnalyticsConsentGate(
-                          child: child ?? const SizedBox.shrink(),
+          child: InviteRunner(
+            links: widget.inviteLinks,
+            onOpenFriends: () => _router.go(FriendsPage.route),
+            child: AutoTrackRunner(
+              onOpenReview: () =>
+                  unawaited(_router.push(AutoTrackPage.reviewRoute)),
+              child: BlocBuilder<ThemeModeCubit, ThemeMode>(
+                builder: (context, themeMode) => MaterialApp.router(
+                  title: Brand.appName,
+                  debugShowCheckedModeBanner: false,
+                  themeMode: themeMode,
+                  theme: buildMaterialTheme(AppThemeData.light),
+                  darkTheme: buildMaterialTheme(AppThemeData.dark),
+                  routerConfig: _router,
+                  builder: (context, child) => AppTheme(
+                    data: AppThemeData.forBrightness(
+                      Theme.of(context).brightness,
+                    ),
+                    // Respect the user's text size, but cap it so layouts stay
+                    // usable.
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 2,
+                      // Locked first, then the one-time analytics question.
+                      child: TillyLogoIntro(
+                        enabled: widget.showLogoIntro,
+                        child: AppLockGate(
+                          child: AnalyticsConsentGate(
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     ),

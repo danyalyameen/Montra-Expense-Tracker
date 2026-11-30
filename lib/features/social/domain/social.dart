@@ -177,6 +177,12 @@ abstract interface class SocialRepository {
   /// Records that the signed-in user is using Tilly now.
   Future<void> touch();
 
+  /// Your invite link's token (the same one for a while).
+  Future<String> createInvite();
+
+  /// Makes you friends with whoever sent [token]; returns their name.
+  Future<String> acceptInvite(String token);
+
   /// The signed-in user's profile, or null before they choose a name.
   Future<SocialProfile?> me();
   Future<SocialProfile> setName(String name);

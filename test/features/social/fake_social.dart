@@ -11,6 +11,7 @@ final class FakeSocialServer {
   final Map<String, SharedBill> bills = {};
   final Map<String, SavingsChallenge> challenges = {};
   final Map<String, double> reported = {};
+  final Map<String, String> invites = {};
   var _n = 0;
   final Random random = Random(1);
 
@@ -26,6 +27,38 @@ final class FakeSocial implements SocialRepository {
 
   final FakeSocialServer server;
   final String Function() uid;
+
+  @override
+  Future<String> createInvite() async =>
+      server.invites.entries
+          .where((e) => e.value == uid())
+          .map((e) => e.key)
+          .firstOrNull ??
+      (() {
+        final t = 'invite${uid()}'.padRight(16, '0').substring(0, 16);
+        server.invites[t] = uid();
+        return t;
+      })();
+
+  @override
+  Future<String> acceptInvite(String token) async {
+    final inviter = server.invites[token];
+    if (inviter == null) {
+      throw const SocialException(
+        'This invite link has expired. Ask for a new one.',
+      );
+    }
+    if (inviter == uid()) {
+      throw const SocialException('That is your own invite link.');
+    }
+    server.friendships[server._key(uid(), inviter)] = (
+      uid(),
+      inviter,
+      inviter,
+      'accepted',
+    );
+    return server.profiles[inviter]!.name;
+  }
 
   @override
   Future<void> touch() async {

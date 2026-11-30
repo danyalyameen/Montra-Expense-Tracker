@@ -12,14 +12,17 @@ import java.util.Locale
 class MainActivity : FlutterFragmentActivity() {
     private var autoTrack: AutoTrackChannel? = null
     private var sharedFiles: SharedFileChannel? = null
+    private var invites: InviteChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         autoTrack = AutoTrackChannel(this, flutterEngine.dartExecutor.binaryMessenger).also {
             it.launchRoute = intent?.getStringExtra(PaymentListenerService.EXTRA_ROUTE)
         }
+        invites = InviteChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        val wasInvite = invites?.handle(intent, notify = false) == true
         sharedFiles = SharedFileChannel(this, flutterEngine.dartExecutor.binaryMessenger).also {
-            it.handle(intent, notify = false)
+            if (!wasInvite) it.handle(intent, notify = false)
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app/region")
             .setMethodCallHandler { call, result ->
@@ -47,7 +50,9 @@ class MainActivity : FlutterFragmentActivity() {
         intent.getStringExtra(PaymentListenerService.EXTRA_ROUTE)?.let {
             autoTrack?.openRoute(it)
         }
-        sharedFiles?.handle(intent, notify = true)
+        if (invites?.handle(intent, notify = true) != true) {
+            sharedFiles?.handle(intent, notify = true)
+        }
     }
 
     /**
