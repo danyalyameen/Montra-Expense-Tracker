@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
@@ -127,7 +128,9 @@ class _BillPageState extends State<BillPage> {
       );
     }
 
-    final chosenMe = bill.status == SplitStatus.spun && bill.payerId == me;
+    // Not while the wheel is still turning: that would give the result away.
+    final chosenMe =
+        bill.status == SplitStatus.spun && bill.payerId == me && !_spinning;
 
     return DetailScaffold(
       title: bill.title,
@@ -155,12 +158,18 @@ class _BillPageState extends State<BillPage> {
                 _spinning ||
                 _landed != null)) ...[
           Center(
-            child: SpinWheel(
-              key: _wheel,
-              names: [for (final m in bill.inMembers) m.name],
+            child: LayoutBuilder(
+              builder: (context, box) => SpinWheel(
+                key: _wheel,
+                size: math.min(320, box.maxWidth - AppSpacing.lg),
+                entries: [
+                  for (final m in bill.inMembers)
+                    WheelEntry(name: m.name, picture: state.avatars[m.userId]),
+                ],
+              ),
             ),
           ),
-          if (_landed != null) ...[
+          if (_landed != null && !chosenMe) ...[
             const SizedBox(height: AppSpacing.md),
             Text(
               '$_landed was chosen! We have asked them.',
@@ -179,7 +188,7 @@ class _BillPageState extends State<BillPage> {
           children: [
             for (final m in bill.members)
               GroupedRow(
-                leading: Avatar(name: m.name),
+                leading: Avatar(name: m.name, picture: state.avatars[m.userId]),
                 title: m.userId == me ? '${m.name} (you)' : m.name,
                 subtitle: switch (m.status) {
                   MemberStatus.invited => 'Not answered yet',

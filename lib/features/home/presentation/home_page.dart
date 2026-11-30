@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/app/router/app_router.dart';
 import 'package:expense_tracker/core/design_system/components/amount_text.dart';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
@@ -6,7 +8,9 @@ import 'package:expense_tracker/core/design_system/components/glass_controls.dar
 import 'package:expense_tracker/core/design_system/components/page_scaffold.dart';
 import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/components/skeleton.dart';
+import 'package:expense_tracker/core/design_system/feedback/app_haptics.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
+import 'package:expense_tracker/core/design_system/motion/motion.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/money/currency.dart';
@@ -32,7 +36,7 @@ import 'package:go_router/go_router.dart';
 
 /// The dashboard, in the original app's order: who you are, the account
 /// balance, this month's income and expense, then recent transactions.
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({this.now, super.key});
 
   /// Injectable clock for tests and screenshots.
@@ -47,24 +51,46 @@ class HomePage extends StatelessWidget {
   };
 
   @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  /// The wallet shown in the balance; null for all of them.
+  String? _walletId;
+
+  @override
   Widget build(BuildContext context) {
     final ledger = context.watch<LedgerCubit>().state;
     final currency = context.select<CurrencyCubit, Currency>(
       (cubit) => cubit.state.currency,
     );
-    final today = now ?? DateTime.now();
-    final recent = ledger.transactions.take(recentCount).toList();
+    final today = widget.now ?? DateTime.now();
+    final recent = ledger.transactions.take(HomePage.recentCount).toList();
+    final wallet = ledger.wallets.where((w) => w.id == _walletId).firstOrNull;
 
     return PageScaffold(
-      header: _Header(greeting: greeting(today)),
+      header: _Header(greeting: HomePage.greeting(today)),
       children: [
         const SizedBox(height: AppSpacing.sm),
-        _BalanceBlock(ready: ledger.ready, balance: ledger.balance(currency)),
+        _BalancePager(
+          ledger: ledger,
+          currency: currency,
+          walletId: wallet?.id,
+          onWallet: (id) => setState(() => _walletId = id),
+        ),
         const SizedBox(height: AppSpacing.xxl),
         const _FriendsBanner(),
         const _ReviewBanner(),
         const ProTipCard(),
-        _IncomeExpenseCards(totals: ledger.totalsForMonth(today, currency)),
+        _IncomeExpenseCards(
+          totals: wallet == null
+              ? ledger.totalsForMonth(today, currency)
+              : ledger.totalsForMonth(
+                  today,
+                  wallet.openingBalance.currency,
+                  walletId: wallet.id,
+                ),
+        ),
         _SafeToSpendCard(
           safe: ledger.ready
               ? SafeToSpend.compute(ledger, today, currency)
@@ -170,29 +196,173 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _BalanceBlock extends StatelessWidget {
-  const _BalanceBlock({required this.ready, required this.balance});
+/// The balance of all wallets together, or swipe for each wallet on its
+/// own (in its own currency). The cards below follow the chosen wallet.
+class _BalancePager extends StatefulWidget {
+  const _BalancePager({
+    required this.ledger,
+    required this.currency,
+    required this.walletId,
+    required this.onWallet,
+  });
 
-  final bool ready;
-  final Money balance;
+  final LedgerState ledger;
+  final Currency currency;
+  final String? walletId;
+  final ValueChanged<String?> onWallet;
+
+  @override
+  State<_BalancePager> createState() => _BalancePagerState();
+}
+
+class _BalancePagerState extends State<_BalancePager> {
+  late final PageController _pages = PageController(
+    initialPage: _indexOf(widget.walletId),
+  );
+
+  int _indexOf(String? walletId) {
+    final i = widget.ledger.wallets.indexWhere((w) => w.id == walletId);
+    return i < 0 ? 0 : i + 1;
+  }
+
+  @override
+  void didUpdateWidget(_BalancePager old) {
+    super.didUpdateWidget(old);
+    // The chosen wallet was deleted: back to all wallets.
+    if (widget.walletId == null && old.walletId != null && _pages.hasClients) {
+      _pages.jumpToPage(0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int page) => unawaited(
+    _pages.animateToPage(
+      page,
+      duration: Motion.of(context, const Duration(milliseconds: 320)),
+      curve: Curves.easeOutCubic,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final styles = context.textStyles;
-    return Column(
+    final colors = context.colors;
+    final ledger = widget.ledger;
+    final wallets = ledger.wallets;
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = scaler.scale(22) + AppSpacing.xs + scaler.scale(52) + 4;
+
+    if (!ledger.ready) {
+      return Column(
+        children: [
+          Text('Account balance', style: styles.subheadline),
+          const SizedBox(height: AppSpacing.xs),
+          const Skeleton(child: SkeletonBox(width: 180, height: 46)),
+        ],
+      );
+    }
+
+    Widget page(String label, IconData? icon, Money amount) => Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text('Account balance', style: styles.subheadline),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 16, color: colors.labelSecondary),
+              const SizedBox(width: AppSpacing.xs),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                style: styles.subheadline,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.xs),
-        if (ready)
-          FittedBox(
+        Flexible(
+          child: FittedBox(
             fit: BoxFit.scaleDown,
             child: AmountText(
-              balance,
+              amount,
               style: styles.amountLarge.copyWith(fontSize: 44, height: 1.15),
             ),
-          )
-        else
-          const Skeleton(child: SkeletonBox(width: 180, height: 46)),
+          ),
+        ),
+      ],
+    );
+
+    final total = page(
+      wallets.length > 1 ? 'All wallets' : 'Account balance',
+      null,
+      ledger.balance(widget.currency),
+    );
+    // One wallet (or none): nothing to swipe through.
+    if (wallets.length < 2) return SizedBox(height: height, child: total);
+
+    final current = _indexOf(widget.walletId);
+    return Column(
+      children: [
+        SizedBox(
+          height: height,
+          child: PageView(
+            controller: _pages,
+            onPageChanged: (i) {
+              unawaited(AppHaptics.tap());
+              widget.onWallet(i == 0 ? null : wallets[i - 1].id);
+            },
+            children: [
+              total,
+              for (final w in wallets)
+                page(w.name, w.type.icon, ledger.walletBalance(w)),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        // Dots, also tappable, so the other wallets are easy to find.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i <= wallets.length; i++)
+              Semantics(
+                button: true,
+                selected: i == current,
+                label: i == 0
+                    ? 'Balance of all wallets'
+                    : 'Balance of ${wallets[i - 1].name}',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _go(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 3,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: AnimatedContainer(
+                      duration: Motion.of(context),
+                      curve: Curves.easeOutCubic,
+                      width: i == current ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == current
+                            ? colors.accent
+                            : colors.labelTertiary.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

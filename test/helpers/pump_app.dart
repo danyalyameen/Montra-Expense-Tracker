@@ -24,6 +24,7 @@ import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart'
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
 import 'package:expense_tracker/features/scan/domain/qr_payment.dart';
 import 'package:expense_tracker/features/scan/presentation/qr_scanner.dart';
+import 'package:expense_tracker/features/social/data/avatar_cache.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_services.dart';
 import 'package:expense_tracker/features/transactions/data/receipt_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -137,6 +138,7 @@ extension PumpApp on WidgetTester {
         autoTrack: autoTrack,
         sharedFiles: sharedFiles,
         qrScanner: qrScanner,
+        avatarCache: AvatarCache.none(),
       ),
     );
     if (settle) {

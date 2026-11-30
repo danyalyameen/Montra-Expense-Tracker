@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:expense_tracker/core/money/currency.dart';
@@ -6,6 +7,7 @@ import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
+import 'package:expense_tracker/features/social/data/avatar_cache.dart';
 import 'package:expense_tracker/features/social/domain/social.dart';
 import 'package:expense_tracker/features/social/presentation/social_cubit.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_auth.dart';
@@ -22,7 +24,7 @@ const wallet = Wallet(
 );
 
 final class Person {
-  Person(FakeSocialServer server, this.id)
+  Person(FakeSocialServer server, this.id, {AvatarCache? pictures})
     : ledger = InMemoryLedgerRepository(
         seed: LedgerSnapshot(
           wallets: const [wallet],
@@ -54,6 +56,7 @@ final class Person {
       ledger: ledger,
       settings: InMemorySettingsStore(),
       repository: server.as(id),
+      avatarCache: pictures,
     );
   }
 
@@ -109,7 +112,6 @@ void main() {
     Friend annFor(Person p) =>
         p.state.accepted.firstWhere((f) => f.profile.id == 'ann');
     expect(annFor(bob).profile.lastSeen, isNotNull);
-    expect(bob.state.avatars['ann'], isNotNull);
 
     // Ann shows only Cat: Bob loses her time and picture, Cat keeps them.
     await ann.cubit.setPrivacy(
@@ -137,6 +139,51 @@ void main() {
     expect(ann.state.accepted.every((f) => f.profile.lastSeen == null), isTrue);
     expect(annFor(cat).profile.lastSeen, isNull);
     expect(ann.state.privacy.visibility, ShareWith.nobody);
+  });
+
+  test('pictures: saved once, replaced at once, removed when hidden', () async {
+    final downloads = <String>[];
+    AvatarCache cacheFor(String who) => AvatarCache(
+      () async => Directory.systemTemp.createTempSync('avatars_$who'),
+      download: (url) async {
+        downloads.add('$who ${url.path}');
+        return [9, 9, 9];
+      },
+    );
+    final ann2 = Person(server, 'ann', pictures: cacheFor('ann'));
+    final bob2 = Person(server, 'bob', pictures: cacheFor('bob'));
+    addTearDown(ann2.cubit.close);
+    addTearDown(bob2.cubit.close);
+
+    // Your own new picture shows at once, without downloading it back.
+    await ann2.cubit.setAvatar([1, 2, 3]);
+    final mine = ann2.state.avatars['ann']!;
+    expect(File(mine).readAsBytesSync(), [1, 2, 3]);
+    expect(downloads, isEmpty);
+
+    // A friend downloads it once; later refreshes use the saved file.
+    await bob2.cubit.refresh();
+    final first = bob2.state.avatars['ann']!;
+    expect(File(first).existsSync(), isTrue);
+    await bob2.cubit.refresh();
+    expect(downloads, ['bob /ann/1']);
+
+    // A new picture replaces the old file straight away.
+    await ann2.cubit.setAvatar([4, 5, 6]);
+    expect(ann2.state.avatars['ann'], isNot(mine));
+    expect(File(mine).existsSync(), isFalse);
+    await bob2.cubit.refresh();
+    expect(downloads, ['bob /ann/1', 'bob /ann/2']);
+    expect(File(first).existsSync(), isFalse);
+
+    // Hidden from Bob: the copy on his phone goes too.
+    final second = bob2.state.avatars['ann']!;
+    await ann2.cubit.setPrivacy(
+      const PrivacySettings(visibility: ShareWith.nobody),
+    );
+    await bob2.cubit.refresh();
+    expect(bob2.state.avatars['ann'], isNull);
+    expect(File(second).existsSync(), isFalse);
   });
 
   test(

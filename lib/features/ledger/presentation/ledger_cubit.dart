@@ -172,11 +172,17 @@ final class LedgerState extends Equatable {
     ];
   }
 
-  PeriodTotals totalsForMonth(DateTime month, Currency currency) {
+  /// This month's income and expense, for one wallet when [walletId] is set.
+  PeriodTotals totalsForMonth(
+    DateTime month,
+    Currency currency, {
+    String? walletId,
+  }) {
     var income = 0;
     var expense = 0;
     for (final t in transactionsInMonth(month)) {
       if (t.amount.currency != currency) continue;
+      if (walletId != null && t.walletId != walletId) continue;
       if (t.type == TransactionType.income) income += t.amount.minorUnits;
       if (t.type == TransactionType.expense) expense += t.amount.minorUnits;
     }

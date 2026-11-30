@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:expense_tracker/core/config/brand.dart';
 import 'package:expense_tracker/core/design_system/components/app_button.dart';
@@ -145,7 +146,7 @@ class _FriendsPageState extends State<FriendsPage> {
 
     return _friendsScaffold(
       children: [
-        _CodeCard(me: me, url: state.avatars[me.id]),
+        _CodeCard(me: me, picture: state.avatars[me.id]),
         const SizedBox(height: AppSpacing.lg),
         _Actions(
           hasFriends: state.accepted.isNotEmpty,
@@ -162,7 +163,7 @@ class _FriendsPageState extends State<FriendsPage> {
                 GroupedRow(
                   leading: Avatar(
                     name: f.profile.name,
-                    url: state.avatars[f.profile.id],
+                    picture: state.avatars[f.profile.id],
                   ),
                   title: f.profile.name,
                   subtitle: 'Wants to be friends',
@@ -220,7 +221,7 @@ class _FriendsPageState extends State<FriendsPage> {
               GroupedRow(
                 leading: Avatar(
                   name: f.profile.name,
-                  url: state.avatars[f.profile.id],
+                  picture: state.avatars[f.profile.id],
                 ),
                 title: f.profile.name,
                 subtitle: lastSeenLabel(f.profile.lastSeen, DateTime.now()),
@@ -229,7 +230,7 @@ class _FriendsPageState extends State<FriendsPage> {
               GroupedRow(
                 leading: Avatar(
                   name: f.profile.name,
-                  url: state.avatars[f.profile.id],
+                  picture: state.avatars[f.profile.id],
                 ),
                 title: f.profile.name,
                 subtitle: 'Request sent',
@@ -322,13 +323,13 @@ String _money(int minor, String code) => Money(
 
 /// A coloured circle with initials.
 class Avatar extends StatelessWidget {
-  const Avatar({required this.name, this.size = 36, this.url, super.key});
+  const Avatar({required this.name, this.size = 36, this.picture, super.key});
 
   final String name;
   final double size;
 
-  /// Their picture, when they have one you may see.
-  final String? url;
+  /// Their picture saved on the phone, when they have one you may see.
+  final String? picture;
 
   static const List<Color> _colors = [
     Color(0xFF0C7D6D),
@@ -346,11 +347,12 @@ class Avatar extends StatelessWidget {
         .take(2)
         .map((p) => p.isEmpty ? '' : p[0].toUpperCase())
         .join();
-    final picture = url;
-    if (picture != null) {
+    final path = picture;
+    if (path != null) {
       return ClipOval(
-        child: Image.network(
-          picture,
+        child: Image.file(
+          File(path),
+          cacheWidth: (size * 3).round(),
           width: size,
           height: size,
           fit: BoxFit.cover,
@@ -462,10 +464,10 @@ Future<void> scanFriend(BuildContext context) async {
 }
 
 class _CodeCard extends StatelessWidget {
-  const _CodeCard({required this.me, this.url});
+  const _CodeCard({required this.me, this.picture});
 
   final SocialProfile me;
-  final String? url;
+  final String? picture;
 
   @override
   Widget build(BuildContext context) {
@@ -478,7 +480,7 @@ class _CodeCard extends StatelessWidget {
           PressableScale(
             onPressed: () => unawaited(changePicture(context)),
             semanticLabel: 'Change your picture',
-            child: Avatar(name: me.name, size: 48, url: url),
+            child: Avatar(name: me.name, size: 48, picture: picture),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(

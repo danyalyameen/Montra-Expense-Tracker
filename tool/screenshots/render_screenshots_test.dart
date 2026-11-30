@@ -27,6 +27,7 @@ import 'package:expense_tracker/features/planning/presentation/planning_page.dar
 import 'package:expense_tracker/features/pro/domain/subscriptions.dart';
 import 'package:expense_tracker/features/reminders/data/reminder_scheduler.dart';
 import 'package:expense_tracker/features/reminders/domain/reminder_plan.dart';
+import 'package:expense_tracker/features/social/data/avatar_cache.dart';
 import 'package:expense_tracker/features/social/domain/social.dart';
 import 'package:expense_tracker/features/social/presentation/bill_page.dart';
 import 'package:expense_tracker/features/social/presentation/friends_page.dart';
@@ -133,6 +134,12 @@ Future<CloudServices> _socialDemo() async {
   await server.as('sara').respondChallenge(challenge, accept: true);
   await server.as('danyal').reportProgress(challenge, 14);
   await server.as('sara').reportProgress(challenge, 22);
+  // Pictures for Ayesha, Danyal and Sara (Omar has none: initials).
+  for (final id in ['me', 'danyal', 'sara']) {
+    final bytes = File('tool/screenshots/avatars/$id.jpg').readAsBytesSync();
+    final version = await server.as(id).setAvatar(bytes);
+    File('${_pictureDir.path}/${id}_$version.jpg').writeAsBytesSync(bytes);
+  }
   _wheelBill = wheel;
   return CloudServices(
     auth: FakeCloudAuth(
@@ -143,6 +150,33 @@ Future<CloudServices> _socialDemo() async {
 }
 
 String _wheelBill = '';
+
+/// Friends' pictures already on the phone, so nothing downloads.
+final Directory _pictureDir = Directory.systemTemp.createTempSync('avatars');
+
+/// Decodes the pictures on screen (real file reads need real time).
+Future<void> _loadPictures(WidgetTester tester) async {
+  await tester.pump();
+  final images = find.byWidgetPredicate(
+    (w) =>
+        w is Image && w.image is ResizeImage ||
+        w is Image && w.image is FileImage,
+  );
+  await tester.runAsync(() async {
+    // Loads started inside the test's fake clock never finish; start over.
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+    for (final e in images.evaluate()) {
+      await precacheImage((e.widget as Image).image, e);
+    }
+  });
+  // Pictures already on screen asked before the decode finished; make them
+  // ask again now that it has (the same thing hot reload does).
+  unawaited(tester.binding.reassembleApplication());
+  await tester.pump();
+  await tester.pumpAndSettle();
+}
 
 class _FixedRegion implements RegionDetector {
   const _FixedRegion(this.country);
@@ -243,6 +277,7 @@ Future<GlobalKey> _pumpApp(
         cloud: cloud,
         showLogoIntro: logoIntro,
         autoTrack: autoTrack ?? FakeAutoTrackPlatform(apps: _bankApps),
+        avatarCache: AvatarCache(() async => _pictureDir),
       ),
     ),
   );
@@ -315,6 +350,11 @@ void main() {
   _screenshot('home', (tester) async {
     final key = await _pumpApp(tester, size: phone);
     await _capture(tester, key, '01_home');
+    await tester.drag(find.text('All wallets'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '01b_home_one_wallet');
+    await tester.tap(find.bySemanticsLabel('Balance of all wallets'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.bySemanticsLabel('Add transaction'));
     await tester.pumpAndSettle();
@@ -669,6 +709,7 @@ void main() {
       location: FriendsPage.route,
       cloud: cloud,
     );
+    await _loadPictures(tester);
     await _capture(tester, key, '52_friends');
 
     key = await _pumpApp(
@@ -706,6 +747,16 @@ void main() {
       location: BillPage.routeFor(_wheelBill),
       cloud: cloud,
     );
+    await _loadPictures(tester);
     await _capture(tester, key, '55_wheel_ready');
+    await tester.tap(find.text('Spin the wheel'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1400));
+    await _capture(tester, key, '56_wheel_spinning');
+    await tester.pump(const Duration(milliseconds: 4000));
+    await tester.pump(const Duration(milliseconds: 600));
+    await _loadPictures(tester);
+    await _capture(tester, key, '57_wheel_chosen');
+    await tester.pumpAndSettle();
   });
 }

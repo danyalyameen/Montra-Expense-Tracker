@@ -59,7 +59,7 @@ LedgerSnapshot demoLedger(DateTime now) {
         id: 'cash',
         name: 'Cash',
         type: WalletType.cash,
-        openingBalance: rs(8000),
+        openingBalance: rs(160000),
       ),
       Wallet(
         id: 'bank',

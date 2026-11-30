@@ -106,4 +106,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(ledger.current.transactions.single.note, 'Dinner (my treat)');
   });
+
+  testWidgets('the wheel turns first; the result shows when it stops', (
+    tester,
+  ) async {
+    final ann = server.as('ann');
+    final bob = server.as('bob');
+    await ann.setName('Ann');
+    await bob.setName('Bob');
+    await ann.addFriend((await bob.me())!.code);
+    await bob.respondFriend('ann', accept: true);
+    final id = await ann.createBill(
+      title: 'Dinner',
+      totalMinor: 6000,
+      currency: 'GBP',
+      occurredAt: DateTime.now(),
+      mode: SplitMode.wheel,
+      friendIds: ['bob'],
+    );
+    await bob.respondBill(id, accept: true);
+
+    await tester.pumpApp(
+      initialLocation: BillPage.routeFor(id),
+      ledger: const LedgerSnapshot(
+        wallets: [wallet],
+        categories: defaultCategories,
+      ),
+      cloud: cloudFor('ann'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spin the wheel'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    // Still turning: nobody knows yet.
+    expect(find.text('You are today’s hero!'), findsNothing);
+    expect(find.textContaining('was chosen'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    final payer = server.bills[id]!.payerId;
+    expect(
+      payer == 'ann'
+          ? find.text('You are today’s hero!')
+          : find.text('Bob was chosen! We have asked them.'),
+      findsOneWidget,
+    );
+  });
 }

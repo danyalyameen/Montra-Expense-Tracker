@@ -5,6 +5,7 @@ import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
+import 'package:expense_tracker/features/social/data/avatar_cache.dart';
 import 'package:expense_tracker/features/social/domain/bill_to_ledger.dart';
 import 'package:expense_tracker/features/social/domain/social.dart';
 import 'package:expense_tracker/features/sync/domain/cloud_auth.dart';
@@ -30,7 +31,7 @@ final class SocialState extends Equatable {
   /// Who sees your last online time and picture.
   final PrivacySettings privacy;
 
-  /// User id → a link to their picture, for those you may see.
+  /// User id → their picture saved on the phone, for those you may see.
   final Map<String, String> avatars;
 
   /// Good news to show once ("You and Ann are now friends").
@@ -138,8 +139,10 @@ class SocialCubit extends Cubit<SocialState> {
     required this._ledger,
     required this._settings,
     SocialRepository? repository,
+    AvatarCache? avatarCache,
     DateTime Function()? clock,
   }) : _repo = repository,
+       _pictures = avatarCache,
        _clock = clock ?? DateTime.now,
        super(
          SocialState(
@@ -152,7 +155,12 @@ class SocialCubit extends Cubit<SocialState> {
       if (isClosed) return;
       if (u?.id == state.userId) return;
       emit(SocialState(available: state.available, userId: u?.id));
-      if (u != null) unawaited(refresh());
+      if (u != null) {
+        unawaited(refresh());
+      } else {
+        // Signed out: the last account's friends' pictures leave the phone.
+        unawaited(_pictures?.keepOnly(const {}).catchError((Object _) {}));
+      }
     });
   }
 
@@ -160,6 +168,7 @@ class SocialCubit extends Cubit<SocialState> {
   final LedgerRepository _ledger;
   final SettingsStore _settings;
   final SocialRepository? _repo;
+  final AvatarCache? _pictures;
   final DateTime Function() _clock;
   late final StreamSubscription<CloudUser?> _sub;
 
@@ -219,19 +228,46 @@ class SocialCubit extends Cubit<SocialState> {
     return null;
   }
 
+  /// Pictures come from the phone when this version is already saved;
+  /// only new or changed ones are downloaded. Pictures of people you may no
+  /// longer see are deleted.
   Future<void> _loadPictures() async {
     final repo = _repo;
     final me = state.me;
+    final cache = _pictures;
     if (repo == null || me == null) return;
     try {
       final privacy = await repo.privacy();
-      final avatars = await repo.avatarUrls([
+      if (!isClosed) emit(state.copyWith(privacy: privacy));
+      if (cache == null) return;
+      final visible = [
         me,
         for (final f in state.friends) f.profile,
-      ]);
-      if (!isClosed) {
-        emit(state.copyWith(privacy: privacy, avatars: avatars));
+      ].where((p) => p.hasAvatar).toList();
+      final paths = <String, String>{};
+      final missing = <SocialProfile>[];
+      for (final p in visible) {
+        final path = await cache.cached(p.id, p.avatarVersion);
+        if (path != null) {
+          paths[p.id] = path;
+        } else {
+          missing.add(p);
+        }
       }
+      if (missing.isNotEmpty) {
+        final urls = await repo.avatarUrls(missing);
+        for (final p in missing) {
+          final url = urls[p.id];
+          if (url == null) continue;
+          try {
+            paths[p.id] = await cache.fetch(p.id, p.avatarVersion, url);
+          } on Object {
+            // This one shows initials until the next refresh.
+          }
+        }
+      }
+      if (!isClosed) emit(state.copyWith(avatars: paths));
+      await cache.keepOnly({for (final p in visible) p.id: p.avatarVersion});
     } on Object {
       // Pictures are optional; names still show.
     }
@@ -241,16 +277,61 @@ class SocialCubit extends Cubit<SocialState> {
       _run((r) => r.setPrivacy(settings));
 
   /// [jpeg]: already made square and small (see `avatarJpeg`).
-  Future<bool> setAvatar(List<int> jpeg) => _run((r) => r.setAvatar(jpeg));
+  /// The new picture is saved on the phone straight away, so it shows at
+  /// once without downloading it back.
+  Future<bool> setAvatar(List<int> jpeg) => _run((r) async {
+    final version = await r.setAvatar(jpeg);
+    final id = state.userId;
+    final cache = _pictures;
+    if (id == null || cache == null) return;
+    try {
+      final path = await cache.save(id, version, jpeg);
+      if (!isClosed) {
+        emit(state.copyWith(avatars: {...state.avatars, id: path}));
+      }
+    } on Object {
+      // It downloads on the next refresh instead.
+    }
+  });
 
-  Future<bool> removeAvatar() => _run((r) => r.removeAvatar());
+  Future<bool> removeAvatar() => _run((r) async {
+    await r.removeAvatar();
+    final id = state.userId;
+    if (id == null) return;
+    if (!isClosed) {
+      emit(state.copyWith(avatars: {...state.avatars}..remove(id)));
+    }
+    try {
+      await _pictures?.forget(id);
+    } on Object {
+      // Removed on the next refresh instead.
+    }
+  });
 
   void clearNotice() => emit(state.copyWith(notice: () => null));
 
+  Future<void>? _refreshing;
+  bool _refreshAgain = false;
+
   /// Loads everything; quietly does nothing when signed out or offline.
-  Future<void> refresh() async {
+  /// If a load is already running, it runs once more afterwards (so a
+  /// change made meanwhile is not missed) and this waits for that.
+  Future<void> refresh() {
+    if (_refreshing case final running?) {
+      _refreshAgain = true;
+      return running;
+    }
+    return _refreshing = () async {
+      do {
+        _refreshAgain = false;
+        await _load();
+      } while (_refreshAgain && !isClosed);
+    }().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _load() async {
     final repo = _repo;
-    if (repo == null || !state.signedIn || state.loading) return;
+    if (repo == null || !state.signedIn || isClosed) return;
     emit(state.copyWith(loading: true));
     try {
       final me = await repo.me();
@@ -350,10 +431,27 @@ class SocialCubit extends Cubit<SocialState> {
       _run((r) => r.respondBill(id, accept: accept));
 
   /// Spins on the server; returns the chosen person's id.
+  /// Returns who the server chose as soon as it answers, so the wheel can
+  /// start at once; the rest refreshes in the background.
   Future<String?> spin(String id) async {
-    String? payer;
-    final ok = await _run((r) async => payer = await r.spin(id));
-    return ok ? payer : null;
+    final repo = _repo;
+    if (repo == null) return null;
+    try {
+      final payer = await repo.spin(id);
+      unawaited(refresh());
+      return payer;
+    } on SocialException catch (e) {
+      if (!isClosed) emit(state.copyWith(message: () => e.message));
+    } on Object {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            message: () => 'Could not reach Tilly. Check your connection.',
+          ),
+        );
+      }
+    }
+    return null;
   }
 
   Future<bool> respondPayer(String id, {required bool accept}) =>

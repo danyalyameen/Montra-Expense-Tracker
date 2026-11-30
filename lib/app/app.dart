@@ -41,6 +41,7 @@ import 'package:expense_tracker/features/reminders/presentation/reminders_cubit.
 import 'package:expense_tracker/features/scan/presentation/qr_scanner.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
+import 'package:expense_tracker/features/social/data/avatar_cache.dart';
 import 'package:expense_tracker/features/social/data/invite_links.dart';
 import 'package:expense_tracker/features/social/presentation/friends_page.dart';
 import 'package:expense_tracker/features/social/presentation/invite_runner.dart';
@@ -71,6 +72,7 @@ class App extends StatefulWidget {
     this.subscriptions = const UnavailableSubscriptions(),
     this.cloud = const CloudServices.none(),
     this.showLogoIntro = false,
+    this.avatarCache,
     this.autoTrack = const UnsupportedAutoTrack(),
     this.pdfText = const PdfrxTextReader(),
     this.sharedFiles = const NoSharedFiles(),
@@ -117,6 +119,9 @@ class App extends StatefulWidget {
 
   /// The logo animation on a cold start (off in tests).
   final bool showLogoIntro;
+
+  /// Friends' pictures on the phone; null uses the app's folder.
+  final AvatarCache? avatarCache;
 
   @override
   State<App> createState() => _AppState();
@@ -289,6 +294,7 @@ class _AppState extends State<App> {
                 ledger: widget.ledgerRepository,
                 settings: widget.settings,
                 repository: widget.cloud.social,
+                avatarCache: widget.avatarCache ?? AvatarCache.onDevice(),
               );
               unawaited(cubit.refresh());
               return cubit;
