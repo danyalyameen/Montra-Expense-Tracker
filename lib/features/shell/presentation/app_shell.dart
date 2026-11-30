@@ -43,6 +43,17 @@ class AppShell extends StatefulWidget {
       selectedIcon: AppIcons.planSelected,
     ),
     TabDestination(
+      label: 'Friends',
+      icon: AppIcons.friends,
+      selectedIcon: AppIcons.friendsSelected,
+    ),
+  ];
+
+  /// The tab bar's four plus Profile, which phones open from the avatar on
+  /// Home; the side rail on wide screens lists all five.
+  static const List<TabDestination> railDestinations = [
+    ...destinations,
+    TabDestination(
       label: 'Profile',
       icon: AppIcons.profile,
       selectedIcon: AppIcons.profileSelected,
@@ -168,6 +179,7 @@ class _AppShellState extends State<AppShell>
           ),
           bottomNavigationBar: GlassTabBar(
             destinations: AppShell.destinations,
+            // Profile (the fifth branch) has no tab: nothing is selected.
             currentIndex: shell.currentIndex,
             onSelect: _onSelectTab,
             addOpen: _menuOpen,
@@ -197,7 +209,7 @@ class _AppShellState extends State<AppShell>
                 child: AddButton(open: false, onPressed: _showAddSheet),
               ),
               destinations: [
-                for (final d in AppShell.destinations)
+                for (final d in AppShell.railDestinations)
                   NavigationRailDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selectedIcon, color: colors.accent),

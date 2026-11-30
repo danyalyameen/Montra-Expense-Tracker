@@ -19,14 +19,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// "Split a bill": what, how much, with whom, and how: equally, or spin
 /// the wheel to see who treats everyone. Friends are asked to confirm.
-Future<void> showNewBillSheet(BuildContext context) => showGlassSheet<void>(
+Future<void> showNewBillSheet(
+  BuildContext context, {
+  SplitMode mode = SplitMode.equal,
+}) => showGlassSheet<void>(
   context,
-  title: 'Split a bill',
-  builder: (_) => const _NewBill(),
+  title: mode == SplitMode.wheel ? 'Spin the wheel' : 'Split a bill',
+  builder: (_) => _NewBill(mode: mode),
 );
 
 class _NewBill extends StatefulWidget {
-  const _NewBill();
+  const _NewBill({required this.mode});
+
+  final SplitMode mode;
 
   @override
   State<_NewBill> createState() => _NewBillState();
@@ -35,7 +40,7 @@ class _NewBill extends StatefulWidget {
 class _NewBillState extends State<_NewBill> {
   String _title = '';
   String _amount = '';
-  SplitMode _mode = SplitMode.equal;
+  late SplitMode _mode = widget.mode;
   final Set<String> _chosen = {};
   bool _saving = false;
 

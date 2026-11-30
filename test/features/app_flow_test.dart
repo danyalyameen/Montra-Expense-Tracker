@@ -43,6 +43,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("You don't have a budget"), findsOneWidget);
 
+      await tester.tap(find.bySemanticsLabel('Friends'));
+      await tester.pumpAndSettle();
+      expect(find.text('Not set up in this build'), findsOneWidget);
+
+      // Profile opens from the avatar on Home.
+      await tester.tap(find.bySemanticsLabel('Home'));
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Profile'));
       await tester.pumpAndSettle();
       expect(find.text('Free plan'), findsOneWidget);
@@ -377,7 +384,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
-      final context = tester.element(find.text('Profile').first);
+      final context = tester.element(find.text('Appearance').first);
       expect(Theme.of(context).brightness, Brightness.dark);
     });
   });

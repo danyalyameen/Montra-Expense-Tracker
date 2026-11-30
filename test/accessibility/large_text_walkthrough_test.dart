@@ -71,6 +71,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 result'), findsOneWidget);
     await tap(find.bySemanticsLabel('Back'));
+    await tap(find.bySemanticsLabel('Friends'));
+    await tap(find.bySemanticsLabel('Home'));
+    // Home kept its scroll position; the Profile avatar is at the top.
+    await tester.scrollUntilVisible(
+      find.bySemanticsLabel('Profile'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tap(find.bySemanticsLabel('Profile'));
   });
 }

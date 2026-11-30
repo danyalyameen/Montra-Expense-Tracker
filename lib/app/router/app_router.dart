@@ -93,6 +93,21 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: FriendsPage.route,
+                builder: (context, state) => const FriendsPage(),
+                routes: [
+                  GoRoute(
+                    path: 'bill/:id',
+                    builder: (context, state) =>
+                        BillPage(id: state.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: AppRoutes.profile,
                 builder: (context, state) => const ProfilePage(),
                 routes: [
@@ -160,17 +175,6 @@ GoRouter createRouter({String initialLocation = AppRoutes.home}) {
             source: state.uri.queryParameters['from'] ?? 'profile',
           ),
         ),
-      ),
-      GoRoute(
-        path: FriendsPage.route,
-        builder: (context, state) => const FriendsPage(),
-        routes: [
-          GoRoute(
-            path: 'bill/:id',
-            builder: (context, state) =>
-                BillPage(id: state.pathParameters['id']!),
-          ),
-        ],
       ),
       GoRoute(
         path: ImportPage.route,

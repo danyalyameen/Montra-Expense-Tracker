@@ -5,9 +5,10 @@ import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/form_fields.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
-import 'package:expense_tracker/core/design_system/components/glass_scaffolds.dart';
 import 'package:expense_tracker/core/design_system/components/glass_sheet.dart';
 import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
+import 'package:expense_tracker/core/design_system/components/page_scaffold.dart';
+import 'package:expense_tracker/core/design_system/components/pressable_scale.dart';
 import 'package:expense_tracker/core/design_system/feedback/app_toast.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
@@ -99,10 +100,9 @@ class _FriendsPageState extends State<FriendsPage> {
     }
 
     if (!state.available) {
-      return const DetailScaffold(
-        title: 'Friends',
+      return _friendsScaffold(
         children: [
-          EmptyState(
+          const EmptyState(
             icon: AppIcons.user,
             title: 'Not set up in this build',
             message: 'Friends need Tilly’s server.',
@@ -113,11 +113,10 @@ class _FriendsPageState extends State<FriendsPage> {
     if (!state.signedIn) return const _SignedOut();
     if (state.loaded && state.me == null) return const _ChooseName();
     if (!state.loaded) {
-      return const DetailScaffold(
-        title: 'Friends',
+      return _friendsScaffold(
         children: [
-          SizedBox(height: 120),
-          Center(child: CircularProgressIndicator.adaptive()),
+          const SizedBox(height: 120),
+          const Center(child: CircularProgressIndicator.adaptive()),
         ],
       );
     }
@@ -129,23 +128,14 @@ class _FriendsPageState extends State<FriendsPage> {
     final sent = state.friends.where((f) => f.status == FriendStatus.sent);
     final styles = context.textStyles;
 
-    return DetailScaffold(
-      title: 'Friends',
-      bottom: state.accepted.isEmpty
-          ? AppButton(
-              label: 'Add a friend',
-              icon: AppIcons.add,
-              expanded: true,
-              onPressed: _addFriend,
-            )
-          : AppButton(
-              label: 'Split a bill',
-              icon: AppIcons.add,
-              expanded: true,
-              onPressed: () => showNewBillSheet(context),
-            ),
+    return _friendsScaffold(
       children: [
         _CodeCard(me: me),
+        const SizedBox(height: AppSpacing.lg),
+        _Actions(
+          hasFriends: state.accepted.isNotEmpty,
+          onAddFriend: _addFriend,
+        ),
         const SizedBox(height: AppSpacing.xxl),
         if (received.isNotEmpty ||
             state.billsToAnswer.isNotEmpty ||
@@ -398,79 +388,80 @@ class _CodeCard extends StatelessWidget {
   }
 }
 
+/// The savings challenge sheet.
+Future<void> startChallenge(BuildContext context) async {
+  final cubit = context.read<SocialCubit>();
+  final friends = cubit.state.accepted;
+  if (friends.isEmpty) return;
+  var target = 10.0;
+  final chosen = <String>{for (final f in friends) f.profile.id};
+  final go = await showGlassSheet<bool>(
+    context,
+    title: 'Savings challenge',
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (sheetContext, setSheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Save ${target.round()}% of your income this month',
+            textAlign: TextAlign.center,
+            style: sheetContext.textStyles.headline,
+          ),
+          Slider(
+            value: target,
+            min: 5,
+            max: 50,
+            divisions: 9,
+            label: '${target.round()}%',
+            onChanged: (v) => setSheet(() => target = v),
+          ),
+          Text(
+            'Friends see only percentages, never amounts.',
+            textAlign: TextAlign.center,
+            style: sheetContext.textStyles.footnote,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (final f in friends)
+                FilterChip(
+                  label: Text(f.profile.name),
+                  selected: chosen.contains(f.profile.id),
+                  onSelected: (on) => setSheet(
+                    () => on
+                        ? chosen.add(f.profile.id)
+                        : chosen.remove(f.profile.id),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            label: 'Start the challenge',
+            expanded: true,
+            onPressed: () => Navigator.of(sheetContext).pop(true),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (go != true || chosen.isEmpty) return;
+  final ok = await cubit.createChallenge(
+    name: 'Save ${target.round()}%',
+    targetPercent: target.round(),
+    friendIds: chosen.toList(),
+  );
+  if (ok && context.mounted) AppToast.show(context, 'Challenge started');
+}
+
 class _Challenges extends StatelessWidget {
   const _Challenges({required this.challenges, required this.me});
 
   final List<SavingsChallenge> challenges;
   final String? me;
-
-  Future<void> _start(BuildContext context) async {
-    final cubit = context.read<SocialCubit>();
-    final friends = cubit.state.accepted;
-    if (friends.isEmpty) return;
-    var target = 10.0;
-    final chosen = <String>{for (final f in friends) f.profile.id};
-    final go = await showGlassSheet<bool>(
-      context,
-      title: 'Savings challenge',
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheet) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Save ${target.round()}% of your income this month',
-              textAlign: TextAlign.center,
-              style: sheetContext.textStyles.headline,
-            ),
-            Slider(
-              value: target,
-              min: 5,
-              max: 50,
-              divisions: 9,
-              label: '${target.round()}%',
-              onChanged: (v) => setSheet(() => target = v),
-            ),
-            Text(
-              'Friends see only percentages, never amounts.',
-              textAlign: TextAlign.center,
-              style: sheetContext.textStyles.footnote,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                for (final f in friends)
-                  FilterChip(
-                    label: Text(f.profile.name),
-                    selected: chosen.contains(f.profile.id),
-                    onSelected: (on) => setSheet(
-                      () => on
-                          ? chosen.add(f.profile.id)
-                          : chosen.remove(f.profile.id),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            AppButton(
-              label: 'Start the challenge',
-              expanded: true,
-              onPressed: () => Navigator.of(sheetContext).pop(true),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (go != true || chosen.isEmpty) return;
-    final ok = await cubit.createChallenge(
-      name: 'Save ${target.round()}%',
-      targetPercent: target.round(),
-      friendIds: chosen.toList(),
-    );
-    if (ok && context.mounted) AppToast.show(context, 'Challenge started');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -559,7 +550,7 @@ class _Challenges extends StatelessWidget {
           icon: AppIcons.savings,
           variant: AppButtonVariant.tonal,
           expanded: true,
-          onPressed: () => _start(context),
+          onPressed: () => startChallenge(context),
         ),
       ],
     );
@@ -572,8 +563,7 @@ class _SignedOut extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final styles = context.textStyles;
-    return DetailScaffold(
-      title: 'Friends',
+    return _friendsScaffold(
       bottom: AppButton(
         label: 'Sign in or create an account',
         expanded: true,
@@ -615,8 +605,7 @@ class _ChooseNameState extends State<_ChooseName> {
   @override
   Widget build(BuildContext context) {
     final valid = _name.trim().isNotEmpty && _name.trim().length <= 40;
-    return DetailScaffold(
-      title: 'Friends',
+    return _friendsScaffold(
       bottom: AppButton(
         label: 'Continue',
         expanded: true,
@@ -638,6 +627,72 @@ class _ChooseNameState extends State<_ChooseName> {
           maxLength: 40,
           onChanged: (v) => setState(() => _name = v),
         ),
+      ],
+    );
+  }
+}
+
+Widget _friendsScaffold({required List<Widget> children, Widget? bottom}) =>
+    PageScaffold(
+      title: 'Friends',
+      children: [
+        ...children,
+        if (bottom != null) ...[const SizedBox(height: AppSpacing.xxl), bottom],
+      ],
+    );
+
+/// Split a bill, spin the wheel, start a challenge: always one tap away.
+/// With no friends yet, each one starts by adding a friend.
+class _Actions extends StatelessWidget {
+  const _Actions({required this.hasFriends, required this.onAddFriend});
+
+  final bool hasFriends;
+  final VoidCallback onAddFriend;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget action(IconData icon, String label, VoidCallback onTap) => Expanded(
+      child: PressableScale(
+        onPressed: hasFriends ? onTap : onAddFriend,
+        semanticLabel: label,
+        child: GlassSurface(
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.md,
+            horizontal: AppSpacing.xs,
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: context.colors.accent),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: context.textStyles.footnote.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: context.colors.label,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        action(
+          AppIcons.transactions,
+          'Split a bill',
+          () => showNewBillSheet(context),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        action(
+          AppIcons.sync,
+          'Spin the wheel',
+          () => showNewBillSheet(context, mode: SplitMode.wheel),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        action(AppIcons.savings, 'Challenge', () => startChallenge(context)),
       ],
     );
   }

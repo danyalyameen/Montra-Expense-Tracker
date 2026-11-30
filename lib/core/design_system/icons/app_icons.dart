@@ -183,5 +183,9 @@ abstract final class AppIcons {
   static const IconData signOut = LucideIcons.logOut;
   static const IconData add = LucideIcons.plus;
   static const IconData star = LucideIcons.star;
+  static const IconData friends = LucideIcons.users;
+  static const IconData friendsSelected = LucideIcons600.users;
+  static const IconData scan = LucideIcons.scanLine;
+  static const IconData link = LucideIcons.link;
   static const IconData subtract = LucideIcons.minus;
 }

@@ -112,8 +112,16 @@ void main() {
     await shot(tester, '11-search');
     await tap(tester, find.bySemanticsLabel('Back'));
 
-    // Profile.
+    // Friends tab, then Profile from the avatar on Home.
+    await tap(tester, find.bySemanticsLabel('Friends'));
+    await shot(tester, '12-friends');
+    await tap(tester, find.bySemanticsLabel('Home'));
+    await tester.scrollUntilVisible(
+      find.bySemanticsLabel('Profile'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tap(tester, find.bySemanticsLabel('Profile'));
-    await shot(tester, '12-profile');
+    await shot(tester, '13-profile');
   });
 }
