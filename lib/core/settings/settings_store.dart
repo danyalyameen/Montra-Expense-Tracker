@@ -26,9 +26,17 @@ abstract final class SettingsKeys {
   /// The account whose data this phone holds (set after its first sync).
   static const String syncOwner = 'sync_owner';
 
+  /// The wallet whose balance Home shows first; unset for all wallets.
+  static const String homeWallet = 'home_wallet';
+
   /// Preferences carried in a backup. Reminders are left out: a restored
   /// phone has to grant notification permission again.
-  static const List<String> backedUp = [themeMode, currency, privacyMode];
+  static const List<String> backedUp = [
+    themeMode,
+    currency,
+    privacyMode,
+    homeWallet,
+  ];
 }
 
 /// Settings kept only in memory, for tests and previews.

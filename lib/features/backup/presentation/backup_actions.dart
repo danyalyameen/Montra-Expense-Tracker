@@ -13,6 +13,7 @@ import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/core/sharing/file_sharer.dart';
 import 'package:expense_tracker/features/backup/domain/backup_codec.dart';
+import 'package:expense_tracker/features/home/presentation/home_wallet_cubit.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
@@ -149,6 +150,8 @@ void _applySettings(BuildContext context, Map<String, String> settings) {
   if (privacy != null) {
     context.read<PrivacyModeCubit>().set(hidden: privacy == 'true');
   }
+  // The wallets came back with the backup, so its Home choice still fits.
+  context.read<HomeWalletCubit>().select(settings[SettingsKeys.homeWallet]);
 }
 
 Future<void> _tell(BuildContext context, String title, String message) =>

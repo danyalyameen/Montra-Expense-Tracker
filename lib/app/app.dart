@@ -24,6 +24,7 @@ import 'package:expense_tracker/features/autotrack/presentation/autotrack_runner
 import 'package:expense_tracker/features/engagement/data/engagement_store.dart';
 import 'package:expense_tracker/features/engagement/data/store_review.dart';
 import 'package:expense_tracker/features/engagement/presentation/engagement.dart';
+import 'package:expense_tracker/features/home/presentation/home_wallet_cubit.dart';
 import 'package:expense_tracker/features/import/data/pdfrx_text_reader.dart';
 import 'package:expense_tracker/features/import/data/shared_files.dart';
 import 'package:expense_tracker/features/import/domain/statement_reader.dart';
@@ -233,6 +234,7 @@ class _AppState extends State<App> {
         providers: [
           BlocProvider(create: (_) => ThemeModeCubit(widget.settings)),
           BlocProvider(create: (_) => PrivacyModeCubit(widget.settings)),
+          BlocProvider(create: (_) => HomeWalletCubit(widget.settings)),
           BlocProvider(create: (_) => LedgerCubit(widget.ledgerRepository)),
           BlocProvider(
             create: (_) => ProCubit(

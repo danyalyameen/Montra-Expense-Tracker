@@ -1,5 +1,6 @@
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
+import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +53,10 @@ void main() {
   ) async {
     await tester.pumpApp(ledger: ledger);
     expect(find.text('All wallets'), findsOneWidget);
-    expect(find.bySemanticsLabel(r'$3,538.00'), findsOneWidget); // 50 + 1000 + 2500 - 12
+    expect(
+      find.bySemanticsLabel(r'$3,538.00'),
+      findsOneWidget,
+    ); // 50 + 1000 + 2500 - 12
 
     await tester.drag(find.text('All wallets'), const Offset(-350, 0));
     await tester.pumpAndSettle();
@@ -63,11 +67,46 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Balance of Chase'));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel(r'$3,480.00'), findsOneWidget); // 1000 + 2500 - 20
+    expect(
+      find.bySemanticsLabel(r'$3,480.00'),
+      findsOneWidget,
+    ); // 1000 + 2500 - 20
     expect(find.bySemanticsLabel(r'$2,500.00'), findsOneWidget); // its income
 
     await tester.tap(find.bySemanticsLabel('Balance of all wallets'));
     await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(r'$3,538.00'), findsOneWidget);
+  });
+
+  testWidgets('choose which balance Home opens with', (tester) async {
+    final settings = InMemorySettingsStore();
+    await tester.pumpApp(ledger: ledger, settings: settings);
+    // Long press the balance: the choice sheet.
+    await tester.longPress(find.text('All wallets'));
+    await tester.pumpAndSettle();
+    expect(find.text('Balance on Home'), findsOneWidget);
+    await tester.tap(find.text('Chase').last);
+    await tester.pumpAndSettle();
+    expect(settings.read(SettingsKeys.homeWallet), 'bank');
+    expect(find.bySemanticsLabel(r'$3,480.00'), findsOneWidget);
+
+    // Next launch opens on Chase; swiping still reaches the others.
+    await tester.pumpApp(ledger: ledger, settings: settings);
+    expect(find.bySemanticsLabel(r'$3,480.00'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Balance of all wallets'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(r'$3,538.00'), findsOneWidget);
+    expect(settings.read(SettingsKeys.homeWallet), 'bank'); // still the default
+  });
+
+  testWidgets('a deleted default wallet falls back to all wallets', (
+    tester,
+  ) async {
+    await tester.pumpApp(
+      ledger: ledger,
+      settings: InMemorySettingsStore({SettingsKeys.homeWallet: 'gone'}),
+    );
+    expect(find.text('All wallets'), findsOneWidget);
     expect(find.bySemanticsLabel(r'$3,538.00'), findsOneWidget);
   });
 }

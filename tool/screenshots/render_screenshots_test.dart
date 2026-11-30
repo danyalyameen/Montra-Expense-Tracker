@@ -355,6 +355,11 @@ void main() {
     await _capture(tester, key, '01b_home_one_wallet');
     await tester.tap(find.bySemanticsLabel('Balance of all wallets'));
     await tester.pumpAndSettle();
+    await tester.longPress(find.text('All wallets'));
+    await tester.pumpAndSettle();
+    await _capture(tester, key, '01c_home_balance_choice');
+    Navigator.of(tester.element(find.text('Balance on Home'))).pop();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.bySemanticsLabel('Add transaction'));
     await tester.pumpAndSettle();

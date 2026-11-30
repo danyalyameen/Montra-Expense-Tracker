@@ -18,6 +18,8 @@ import 'package:expense_tracker/features/autotrack/presentation/autotrack_cubit.
 import 'package:expense_tracker/features/backup/presentation/backup_actions.dart';
 import 'package:expense_tracker/features/engagement/presentation/rate_sheet.dart';
 import 'package:expense_tracker/features/export/presentation/export_sheet.dart';
+import 'package:expense_tracker/features/home/presentation/home_page.dart';
+import 'package:expense_tracker/features/home/presentation/home_wallet_cubit.dart';
 import 'package:expense_tracker/features/import/presentation/import_page.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
 import 'package:expense_tracker/features/pro/presentation/pro_cubit.dart';
@@ -256,6 +258,24 @@ class ProfilePage extends StatelessWidget {
                 showChevron: true,
                 onTap: () => context.push(AppRoutes.currency),
               ),
+            ),
+            BlocBuilder<HomeWalletCubit, String?>(
+              builder: (context, id) {
+                final wallet = context
+                    .select<LedgerCubit, LedgerState>((c) => c.state)
+                    .wallets
+                    .where((w) => w.id == id)
+                    .firstOrNull;
+                return GroupedRow(
+                  icon: AppIcons.home,
+                  title: 'Balance on Home',
+                  subtitle: wallet == null
+                      ? 'All wallets, your total'
+                      : '${wallet.name} first',
+                  showChevron: true,
+                  onTap: () => pickHomeWallet(context),
+                );
+              },
             ),
             BlocBuilder<ThemeModeCubit, ThemeMode>(
               builder: (context, mode) => GroupedRow(
