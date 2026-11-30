@@ -63,7 +63,7 @@ void main() {
     await tap(tester, find.bySemanticsLabel('Continue'), ms: 3000);
     // The first transaction has its own success screen.
     expect(find.text('Your first one is in'), findsOneWidget);
-    await tap(tester, find.text('Close'), ms: 1500);
+    await tap(tester, find.text('Close'));
     expect(find.text('Dashboard'), findsOneWidget);
     // On a small phone with large text the list is below the fold.
     await tester.scrollUntilVisible(
