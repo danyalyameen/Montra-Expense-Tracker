@@ -1,4 +1,5 @@
 import 'package:expense_tracker/app/router/app_router.dart';
+import 'package:expense_tracker/core/design_system/components/grouped_list.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,12 +88,27 @@ void main() {
       expect(find.text('We value your privacy'), findsNothing);
     });
 
-    testWidgets('Profile has no analytics switch', (tester) async {
+    testWidgets('the answer can be changed anytime in Profile', (tester) async {
+      final analytics = RecordingAnalytics();
+      final settings = InMemorySettingsStore({SettingsKeys.analytics: 'true'});
       await tester.pumpApp(
         size: const Size(390, 2000),
         initialLocation: AppRoutes.profile,
+        analytics: analytics,
+        settings: settings,
       );
-      expect(find.text('Share anonymous usage'), findsNothing);
+      final usage = find.widgetWithText(GroupedRow, 'Usage analytics');
+      expect(usage, findsOneWidget);
+      final toggle = find.descendant(of: usage, matching: find.byType(Switch));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(analytics.enabled, isFalse);
+      expect(settings.read(SettingsKeys.analytics), 'false');
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(analytics.enabled, isTrue);
+      expect(settings.read(SettingsKeys.analytics), 'true');
     });
   });
 }

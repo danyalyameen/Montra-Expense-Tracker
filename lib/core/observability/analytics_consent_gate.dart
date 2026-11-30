@@ -85,7 +85,8 @@ class _ConsentPromptState extends State<_ConsentPrompt> {
           Text(
             'We use analytics to improve your experience with '
             '${Brand.appName}. Select Accept to allow us to collect app usage '
-            'data, or Deny to continue without it.',
+            'data, or Deny to continue without it. You can change this '
+            'anytime in Profile.',
             style: styles.subheadline.copyWith(color: colors.label),
           ),
           const SizedBox(height: AppSpacing.sm),

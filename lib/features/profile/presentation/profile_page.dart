@@ -11,6 +11,7 @@ import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/core/observability/analytics.dart';
+import 'package:expense_tracker/core/observability/analytics_consent_cubit.dart';
 import 'package:expense_tracker/core/observability/analytics_context.dart';
 import 'package:expense_tracker/core/privacy/privacy_mode_cubit.dart';
 import 'package:expense_tracker/core/security/app_lock_cubit.dart';
@@ -329,6 +330,22 @@ class ProfilePage extends StatelessWidget {
                   value: hidden,
                   onChanged: (value) =>
                       context.read<PrivacyModeCubit>().set(hidden: value),
+                ),
+              ),
+            ),
+            // Consent can be withdrawn as easily as it was given (GDPR).
+            BlocBuilder<AnalyticsConsentCubit, bool?>(
+              builder: (context, accepted) => GroupedRow(
+                icon: AppIcons.report,
+                title: 'Usage analytics',
+                subtitle:
+                    'Anonymous app usage that helps us improve Tilly. '
+                    'Never your amounts or transactions.',
+                trailing: Switch.adaptive(
+                  value: accepted ?? false,
+                  onChanged: (value) => context
+                      .read<AnalyticsConsentCubit>()
+                      .answer(accepted: value),
                 ),
               ),
             ),

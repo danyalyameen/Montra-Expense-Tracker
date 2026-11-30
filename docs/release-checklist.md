@@ -145,10 +145,6 @@ Limits live in `FreeLimits` (`lib/features/pro/presentation/pro_gate.dart`).
 
 ## Decisions still open
 
-- Analytics: asked once on first launch (Accept / Deny), off until
-  accepted. There is no switch to change the answer later; GDPR expects
-  withdrawing consent to be as easy as giving it, so consider a way to
-  change it before launching in the EU and UK.
 - iOS launch: the code is ready for it (Face ID, camera and photo strings
   in `Info.plist`), but App Store products, an Apple RevenueCat key and an
   App Store review are still needed.
