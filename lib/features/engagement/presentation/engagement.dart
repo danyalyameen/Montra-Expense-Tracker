@@ -5,6 +5,7 @@ import 'package:expense_tracker/features/engagement/data/store_review.dart';
 import 'package:expense_tracker/features/engagement/domain/pro_tips.dart';
 import 'package:expense_tracker/features/engagement/domain/review_policy.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_cubit.dart';
+import 'package:flutter/widgets.dart';
 
 /// Review prompts and Pro tips, timed so they help rather than nag.
 final class Engagement {
@@ -40,10 +41,28 @@ final class Engagement {
     }
   }
 
-  /// Opens the store page and stops review prompts for good.
+  /// How long someone must stay on the store page to count as rated.
+  static const Duration rateTime = Duration(seconds: 45);
+
+  DateTime? _storeOpenedAt;
+  AppLifecycleListener? _lifecycle;
+
+  /// Opens the store page. Review prompts stop for good only if they stay
+  /// there long enough to write a review (see [returnedToApp]).
   Future<void> openStoreToRate() async {
-    await store.markRated();
+    _storeOpenedAt = _clock();
+    _lifecycle ??= AppLifecycleListener(
+      onResume: () => unawaited(returnedToApp()),
+    );
     await review.openListing();
+  }
+
+  /// Back from the store: a quick return means no review was written.
+  Future<void> returnedToApp() async {
+    final opened = _storeOpenedAt;
+    if (opened == null) return;
+    _storeOpenedAt = null;
+    if (_clock().difference(opened) >= rateTime) await store.markRated();
   }
 
   ProTip? tipFor(LedgerState ledger, {required bool isPro}) {

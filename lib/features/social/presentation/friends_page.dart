@@ -18,14 +18,17 @@ import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/features/scan/domain/qr_payment.dart';
 import 'package:expense_tracker/features/scan/presentation/qr_scanner.dart';
 import 'package:expense_tracker/features/social/data/invite_links.dart';
+import 'package:expense_tracker/features/social/domain/avatar_image.dart';
 import 'package:expense_tracker/features/social/domain/social.dart';
 import 'package:expense_tracker/features/social/presentation/bill_page.dart';
 import 'package:expense_tracker/features/social/presentation/new_bill_sheet.dart';
 import 'package:expense_tracker/features/social/presentation/social_cubit.dart';
 import 'package:expense_tracker/features/sync/presentation/cloud_sync_section.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -142,7 +145,7 @@ class _FriendsPageState extends State<FriendsPage> {
 
     return _friendsScaffold(
       children: [
-        _CodeCard(me: me),
+        _CodeCard(me: me, url: state.avatars[me.id]),
         const SizedBox(height: AppSpacing.lg),
         _Actions(
           hasFriends: state.accepted.isNotEmpty,
@@ -157,7 +160,10 @@ class _FriendsPageState extends State<FriendsPage> {
             children: [
               for (final f in received)
                 GroupedRow(
-                  leading: Avatar(name: f.profile.name),
+                  leading: Avatar(
+                    name: f.profile.name,
+                    url: state.avatars[f.profile.id],
+                  ),
                   title: f.profile.name,
                   subtitle: 'Wants to be friends',
                   trailing: _YesNo(
@@ -212,13 +218,19 @@ class _FriendsPageState extends State<FriendsPage> {
           children: [
             for (final f in state.accepted)
               GroupedRow(
-                leading: Avatar(name: f.profile.name),
+                leading: Avatar(
+                  name: f.profile.name,
+                  url: state.avatars[f.profile.id],
+                ),
                 title: f.profile.name,
                 subtitle: lastSeenLabel(f.profile.lastSeen, DateTime.now()),
               ),
             for (final f in sent)
               GroupedRow(
-                leading: Avatar(name: f.profile.name),
+                leading: Avatar(
+                  name: f.profile.name,
+                  url: state.avatars[f.profile.id],
+                ),
                 title: f.profile.name,
                 subtitle: 'Request sent',
               ),
@@ -239,6 +251,23 @@ class _FriendsPageState extends State<FriendsPage> {
               title: 'Add with a code',
               subtitle: 'For friends who already use ${Brand.appName}',
               onTap: _addFriend,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        GroupedSection(
+          children: [
+            GroupedRow(
+              icon: AppIcons.privacy,
+              title: 'Last online and picture',
+              subtitle: switch (state.privacy.visibility) {
+                ShareWith.everyone => 'All your friends see them',
+                ShareWith.selected =>
+                  '${state.privacy.viewers.length} chosen friends see them',
+                ShareWith.nobody => 'Hidden from everyone',
+              },
+              showChevron: true,
+              onTap: () => unawaited(editPrivacy(context)),
             ),
           ],
         ),
@@ -293,10 +322,13 @@ String _money(int minor, String code) => Money(
 
 /// A coloured circle with initials.
 class Avatar extends StatelessWidget {
-  const Avatar({required this.name, this.size = 36, super.key});
+  const Avatar({required this.name, this.size = 36, this.url, super.key});
 
   final String name;
   final double size;
+
+  /// Their picture, when they have one you may see.
+  final String? url;
 
   static const List<Color> _colors = [
     Color(0xFF0C7D6D),
@@ -314,6 +346,19 @@ class Avatar extends StatelessWidget {
         .take(2)
         .map((p) => p.isEmpty ? '' : p[0].toUpperCase())
         .join();
+    final picture = url;
+    if (picture != null) {
+      return ClipOval(
+        child: Image.network(
+          picture,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => Avatar(name: name, size: size),
+        ),
+      );
+    }
     return Container(
       width: size,
       height: size,
@@ -417,9 +462,10 @@ Future<void> scanFriend(BuildContext context) async {
 }
 
 class _CodeCard extends StatelessWidget {
-  const _CodeCard({required this.me});
+  const _CodeCard({required this.me, this.url});
 
   final SocialProfile me;
+  final String? url;
 
   @override
   Widget build(BuildContext context) {
@@ -429,7 +475,11 @@ class _CodeCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Row(
         children: [
-          Avatar(name: me.name, size: 48),
+          PressableScale(
+            onPressed: () => unawaited(changePicture(context)),
+            semanticLabel: 'Change your picture',
+            child: Avatar(name: me.name, size: 48, url: url),
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -696,28 +746,77 @@ class _ChooseName extends StatefulWidget {
 
 class _ChooseNameState extends State<_ChooseName> {
   String _name = '';
+  Uint8List? _photo;
+  bool _saving = false;
+
+  Future<void> _pick() async {
+    final jpeg = await pickAvatar(context);
+    if (jpeg != null && mounted) setState(() => _photo = jpeg);
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final cubit = context.read<SocialCubit>();
+    if (await cubit.setName(_name) && _photo != null) {
+      await cubit.setAvatar(_photo!);
+    }
+    if (mounted) setState(() => _saving = false);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final valid = _name.trim().isNotEmpty && _name.trim().length <= 40;
+    final valid = _name.trim().length >= 2 && _name.trim().length <= 40;
+    final colors = context.colors;
     return _friendsScaffold(
       bottom: AppButton(
         label: 'Continue',
         expanded: true,
-        onPressed: valid
-            ? () => context.read<SocialCubit>().setName(_name)
-            : null,
+        loading: _saving,
+        onPressed: valid ? () => unawaited(_save()) : null,
       ),
       children: [
-        Text('What should friends call you?', style: context.textStyles.title2),
+        Text('Set up your profile', style: context.textStyles.title2),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Friends see this name on shared bills and challenges.',
+          'Friends see your name on shared bills and challenges. Your '
+          'picture and last online follow your privacy setting.',
           style: context.textStyles.subheadline,
         ),
         const SizedBox(height: AppSpacing.xl),
+        Center(
+          child: PressableScale(
+            onPressed: () => unawaited(_pick()),
+            semanticLabel: 'Add a profile picture',
+            child: Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.accent.withValues(alpha: 0.12),
+                image: _photo == null
+                    ? null
+                    : DecorationImage(
+                        image: MemoryImage(_photo!),
+                        fit: BoxFit.cover,
+                      ),
+              ),
+              child: _photo == null
+                  ? Icon(AppIcons.camera, color: colors.accent, size: 32)
+                  : null,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Center(
+          child: Text(
+            _photo == null ? 'Add a picture (optional)' : 'Tap to change',
+            style: context.textStyles.footnote,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
         AppTextField(
-          hint: 'Your name',
+          hint: 'Full name, e.g. Danyal Yameen',
           textCapitalization: TextCapitalization.words,
           maxLength: 40,
           onChanged: (v) => setState(() => _name = v),
@@ -725,6 +824,161 @@ class _ChooseNameState extends State<_ChooseName> {
       ],
     );
   }
+}
+
+/// Picks a photo and makes it a small square JPEG; null if cancelled.
+Future<Uint8List?> pickAvatar(BuildContext context) async {
+  final source = await showGlassSheet<ImageSource>(
+    context,
+    title: 'Profile picture',
+    builder: (sheetContext) => GroupedSection(
+      children: [
+        GroupedRow(
+          icon: AppIcons.camera,
+          title: 'Take a photo',
+          onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+        ),
+        GroupedRow(
+          icon: AppIcons.gallery2,
+          title: 'Choose from photos',
+          onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+        ),
+      ],
+    ),
+  );
+  if (source == null) return null;
+  try {
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1024,
+      preferredCameraDevice: CameraDevice.front,
+      requestFullMetadata: false,
+    );
+    if (picked == null) return null;
+    return await compute(avatarJpeg, await picked.readAsBytes());
+  } on Object {
+    return null;
+  }
+}
+
+/// Change or remove your picture from the Friends screen.
+Future<void> changePicture(BuildContext context) async {
+  final cubit = context.read<SocialCubit>();
+  final has = cubit.state.me?.hasAvatar ?? false;
+  if (has) {
+    final remove = await showGlassSheet<bool>(
+      context,
+      title: 'Profile picture',
+      builder: (sheetContext) => GroupedSection(
+        children: [
+          GroupedRow(
+            icon: AppIcons.camera,
+            title: 'Change picture',
+            onTap: () => Navigator.of(sheetContext).pop(false),
+          ),
+          GroupedRow(
+            icon: AppIcons.delete,
+            title: 'Remove picture',
+            onTap: () => Navigator.of(sheetContext).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (remove == null || !context.mounted) return;
+    if (remove) {
+      await cubit.removeAvatar();
+      return;
+    }
+  }
+  final jpeg = await pickAvatar(context);
+  if (jpeg != null) await cubit.setAvatar(jpeg);
+}
+
+/// Everyone / selected friends / nobody, for last online and picture.
+Future<void> editPrivacy(BuildContext context) async {
+  final cubit = context.read<SocialCubit>();
+  var mode = cubit.state.privacy.visibility;
+  final chosen = {...cubit.state.privacy.viewers};
+  final friends = cubit.state.accepted;
+  final ok = await showGlassSheet<bool>(
+    context,
+    title: 'Last online and picture',
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (sheetContext, setSheet) {
+        final styles = sheetContext.textStyles;
+        GroupedRow option(ShareWith m, String title, String subtitle) =>
+            GroupedRow(
+              title: title,
+              subtitle: subtitle,
+              trailing: mode == m
+                  ? Icon(AppIcons.check, color: sheetContext.colors.accent)
+                  : null,
+              onTap: () => setSheet(() => mode = m),
+            );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GroupedSection(
+              children: [
+                option(
+                  ShareWith.everyone,
+                  'All friends',
+                  'Every friend sees them',
+                ),
+                option(
+                  ShareWith.selected,
+                  'Selected friends',
+                  'Only the friends you choose',
+                ),
+                option(ShareWith.nobody, 'Nobody', 'No one sees them'),
+              ],
+            ),
+            if (mode == ShareWith.selected) ...[
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final f in friends)
+                    FilterChip(
+                      avatar: Avatar(name: f.profile.name, size: 22),
+                      label: Text(f.profile.name),
+                      selected: chosen.contains(f.profile.id),
+                      onSelected: (on) => setSheet(
+                        () => on
+                            ? chosen.add(f.profile.id)
+                            : chosen.remove(f.profile.id),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'It works both ways: you see a friend’s last online and '
+              'picture only if you would show them yours.',
+              textAlign: TextAlign.center,
+              style: styles.footnote,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppButton(
+              label: 'Save',
+              expanded: true,
+              onPressed: () => Navigator.of(sheetContext).pop(true),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (ok != true) return;
+  await cubit.setPrivacy(
+    PrivacySettings(
+      visibility: mode,
+      viewers: mode == ShareWith.selected ? chosen : const {},
+    ),
+  );
 }
 
 Widget _friendsScaffold({required List<Widget> children, Widget? bottom}) =>

@@ -47,8 +47,9 @@ void main() {
       initialLocation: FriendsPage.route,
       cloud: cloudFor('ann'),
     );
-    expect(find.text('What should friends call you?'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Ann');
+    expect(find.text('Set up your profile'), findsOneWidget);
+    expect(find.text('Add a picture (optional)'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Ann Lee');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();

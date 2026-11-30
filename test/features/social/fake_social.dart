@@ -12,6 +12,7 @@ final class FakeSocialServer {
   final Map<String, SavingsChallenge> challenges = {};
   final Map<String, double> reported = {};
   final Map<String, String> invites = {};
+  final Map<String, PrivacySettings> privacy = {};
   var _n = 0;
   final Random random = Random(1);
 
@@ -27,6 +28,63 @@ final class FakeSocial implements SocialRepository {
 
   final FakeSocialServer server;
   final String Function() uid;
+
+  @override
+  Future<PrivacySettings> privacy() async =>
+      server.privacy[uid()] ?? const PrivacySettings();
+
+  @override
+  Future<void> setPrivacy(PrivacySettings settings) async =>
+      server.privacy[uid()] = settings;
+
+  @override
+  Future<int> setAvatar(List<int> jpeg) async {
+    final p = server.profiles[uid()]!;
+    final v = p.avatarVersion + 1;
+    server.profiles[uid()] = SocialProfile(
+      id: p.id,
+      name: p.name,
+      code: p.code,
+      lastSeen: p.lastSeen,
+      avatarVersion: v,
+    );
+    return v;
+  }
+
+  @override
+  Future<void> removeAvatar() async {
+    final p = server.profiles[uid()]!;
+    server.profiles[uid()] = SocialProfile(
+      id: p.id,
+      name: p.name,
+      code: p.code,
+      lastSeen: p.lastSeen,
+    );
+  }
+
+  bool _shows(String owner, String viewer) {
+    final s = server.privacy[owner] ?? const PrivacySettings();
+    return switch (s.visibility) {
+      ShareWith.everyone => true,
+      ShareWith.selected => s.viewers.contains(viewer),
+      ShareWith.nobody => false,
+    };
+  }
+
+  bool canSee(String owner) =>
+      owner == uid() ||
+      (server.friends(owner, uid()) &&
+          _shows(owner, uid()) &&
+          _shows(uid(), owner));
+
+  @override
+  Future<Map<String, String>> avatarUrls(
+    Iterable<SocialProfile> profiles,
+  ) async => {
+    for (final p in profiles)
+      if (p.hasAvatar && canSee(p.id))
+        p.id: 'https://img/${p.id}/${p.avatarVersion}',
+  };
 
   @override
   Future<String> createInvite() async =>
@@ -69,6 +127,7 @@ final class FakeSocial implements SocialRepository {
       name: p.name,
       code: p.code,
       lastSeen: DateTime.now(),
+      avatarVersion: p.avatarVersion,
     );
   }
 
@@ -125,7 +184,7 @@ final class FakeSocial implements SocialRepository {
       for (final f in server.friendships.values)
         if (f.$1 == me || f.$2 == me)
           Friend(
-            profile: server.profiles[f.$1 == me ? f.$2 : f.$1]!,
+            profile: _masked(server.profiles[f.$1 == me ? f.$2 : f.$1]!),
             status: f.$4 == 'accepted'
                 ? FriendStatus.accepted
                 : f.$3 == me
@@ -134,6 +193,9 @@ final class FakeSocial implements SocialRepository {
           ),
     ];
   }
+
+  SocialProfile _masked(SocialProfile p) =>
+      canSee(p.id) ? p : SocialProfile(id: p.id, name: p.name, code: p.code);
 
   @override
   Future<List<SharedBill>> bills() async => [

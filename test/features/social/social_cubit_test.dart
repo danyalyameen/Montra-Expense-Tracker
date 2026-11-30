@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:expense_tracker/core/money/currency.dart';
 import 'package:expense_tracker/core/money/money.dart';
 import 'package:expense_tracker/core/settings/settings_store.dart';
@@ -99,6 +101,42 @@ void main() {
       ),
       'Active 3 h ago',
     );
+  });
+
+  test('privacy works both ways: everyone, selected, nobody', () async {
+    await ann.cubit.setAvatar(Uint8List.fromList([1, 2, 3]));
+    await bob.cubit.refresh();
+    Friend annFor(Person p) =>
+        p.state.accepted.firstWhere((f) => f.profile.id == 'ann');
+    expect(annFor(bob).profile.lastSeen, isNotNull);
+    expect(bob.state.avatars['ann'], isNotNull);
+
+    // Ann shows only Cat: Bob loses her time and picture, Cat keeps them.
+    await ann.cubit.setPrivacy(
+      const PrivacySettings(visibility: ShareWith.selected, viewers: {'cat'}),
+    );
+    await bob.cubit.refresh();
+    await cat.cubit.refresh();
+    expect(annFor(bob).profile.lastSeen, isNull);
+    expect(bob.state.avatars['ann'], isNull);
+    expect(annFor(cat).profile.lastSeen, isNotNull);
+    // And Ann sees only Cat's time, not Bob's.
+    await ann.cubit.refresh();
+    final seen = {
+      for (final f in ann.state.accepted) f.profile.id: f.profile.lastSeen,
+    };
+    expect(seen['bob'], isNull);
+    expect(seen['cat'], isNotNull);
+
+    // Nobody: Ann sees no one and no one sees her.
+    await ann.cubit.setPrivacy(
+      const PrivacySettings(visibility: ShareWith.nobody),
+    );
+    await ann.cubit.refresh();
+    await cat.cubit.refresh();
+    expect(ann.state.accepted.every((f) => f.profile.lastSeen == null), isTrue);
+    expect(annFor(cat).profile.lastSeen, isNull);
+    expect(ann.state.privacy.visibility, ShareWith.nobody);
   });
 
   test(

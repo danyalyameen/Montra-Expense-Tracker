@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:expense_tracker/features/social/domain/social.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -51,12 +53,20 @@ final class SupabaseSocial implements SocialRepository {
     lastSeen: r['last_seen_at'] == null
         ? null
         : DateTime.parse(r['last_seen_at'] as String).toLocal(),
+    avatarVersion: (r['has_avatar'] ?? false) == true
+        ? (r['avatar_version'] as num? ?? 1).toInt()
+        : 0,
   );
+
+  static const String _publicColumns = 'id, display_name, handle';
 
   Future<Map<String, SocialProfile>> _profiles(Iterable<String> ids) async {
     final list = ids.toSet().toList();
     if (list.isEmpty) return {};
-    final rows = await _client.from('profiles').select().inFilter('id', list);
+    final rows = await _client
+        .from('profiles')
+        .select(_publicColumns)
+        .inFilter('id', list);
     return {for (final r in rows) r['id'] as String: _profile(r)};
   }
 
@@ -79,10 +89,15 @@ final class SupabaseSocial implements SocialRepository {
   Future<SocialProfile?> me() => _guard(() async {
     final r = await _client
         .from('profiles')
-        .select()
+        .select(_publicColumns)
         .eq('id', _uid)
         .maybeSingle();
-    return r == null ? null : _profile(r);
+    if (r == null) return null;
+    final settings = await _client.rpc<List<dynamic>>('my_settings');
+    final mine = settings.isEmpty
+        ? const <String, dynamic>{}
+        : settings.first as Map<String, dynamic>;
+    return _profile({...r, ...mine});
   });
 
   @override
@@ -110,30 +125,85 @@ final class SupabaseSocial implements SocialRepository {
   @override
   Future<List<Friend>> friends() => _guard(() async {
     final me = _uid;
-    final rows = await _client.from('friendships').select();
-    final others = [
-      for (final r in rows)
-        (r['user_a'] as String) == me
-            ? r['user_b'] as String
-            : r['user_a'] as String,
-    ];
-    final profiles = await _profiles(others);
+    final rows = await _client.rpc<List<dynamic>>('friend_list');
     return [
-      for (final r in rows)
-        if (profiles[(r['user_a'] as String) == me
-                ? r['user_b'] as String
-                : r['user_a'] as String]
-            case final p?)
-          Friend(
-            profile: p,
-            status: r['status'] == 'accepted'
-                ? FriendStatus.accepted
-                : r['requested_by'] == me
-                ? FriendStatus.sent
-                : FriendStatus.received,
-          ),
+      for (final r in rows.cast<Map<String, dynamic>>())
+        Friend(
+          profile: _profile(r),
+          status: r['status'] == 'accepted'
+              ? FriendStatus.accepted
+              : r['requested_by'] == me
+              ? FriendStatus.sent
+              : FriendStatus.received,
+        ),
     ]..sort((a, b) => a.profile.name.compareTo(b.profile.name));
   });
+
+  @override
+  Future<PrivacySettings> privacy() => _guard(() async {
+    final rows = await _client.rpc<List<dynamic>>('my_settings');
+    if (rows.isEmpty) return const PrivacySettings();
+    final r = rows.first as Map<String, dynamic>;
+    return PrivacySettings(
+      visibility: ShareWith.values.firstWhere(
+        (v) => v.name == r['privacy'],
+        orElse: () => ShareWith.everyone,
+      ),
+      viewers: {for (final v in (r['viewers'] as List? ?? const [])) '$v'},
+    );
+  });
+
+  @override
+  Future<void> setPrivacy(PrivacySettings settings) => _guard(
+    () => _client.rpc<void>(
+      'set_privacy',
+      params: {
+        'p_mode': settings.visibility.name,
+        'p_viewers': settings.viewers.toList(),
+      },
+    ),
+  );
+
+  static const String _bucket = 'avatars';
+
+  @override
+  Future<int> setAvatar(List<int> jpeg) => _guard(() async {
+    await _client.storage
+        .from(_bucket)
+        .uploadBinary(
+          '$_uid.jpg',
+          Uint8List.fromList(jpeg),
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: true,
+          ),
+        );
+    return _client.rpc<int>('set_avatar', params: {'p_has': true});
+  });
+
+  @override
+  Future<void> removeAvatar() => _guard(() async {
+    await _client.storage.from(_bucket).remove(['$_uid.jpg']);
+    await _client.rpc<int>('set_avatar', params: {'p_has': false});
+  });
+
+  @override
+  Future<Map<String, String>> avatarUrls(Iterable<SocialProfile> profiles) =>
+      _guard(() async {
+        final withPictures = profiles.where((p) => p.hasAvatar).toList();
+        if (withPictures.isEmpty) return const {};
+        final byPath = {for (final p in withPictures) '${p.id}.jpg': p};
+        final results = await _client.storage
+            .from(_bucket)
+            .createSignedUrlsResult(byPath.keys.toList(), 3600);
+        return {
+          for (final r in results)
+            if (r case SignedUrlSuccess(:final path, :final signedUrl))
+              if (byPath[path] case final p?)
+                // The version busts the image cache when they change it.
+                p.id: '$signedUrl&v=${p.avatarVersion}',
+        };
+      });
 
   @override
   Future<List<SharedBill>> bills() => _guard(() async {

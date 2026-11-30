@@ -7,6 +7,7 @@ final class SocialProfile extends Equatable {
     required this.name,
     required this.code,
     this.lastSeen,
+    this.avatarVersion = 0,
   });
 
   final String id;
@@ -18,8 +19,14 @@ final class SocialProfile extends Equatable {
   /// When they last opened Tilly, for "Active 3 h ago".
   final DateTime? lastSeen;
 
+  /// 0: no picture (or hidden by their privacy setting); otherwise it
+  /// changes whenever they change their picture.
+  final int avatarVersion;
+
+  bool get hasAvatar => avatarVersion > 0;
+
   @override
-  List<Object?> get props => [id, name, code, lastSeen];
+  List<Object?> get props => [id, name, code, lastSeen, avatarVersion];
 }
 
 enum FriendStatus { accepted, sent, received }
@@ -173,7 +180,36 @@ String lastSeenLabel(DateTime? seen, DateTime now) {
   return 'Active over a month ago';
 }
 
+/// Who sees your last-online time and profile picture. It works both ways:
+/// you see theirs only if you would show them yours.
+enum ShareWith { everyone, selected, nobody }
+
+final class PrivacySettings extends Equatable {
+  const PrivacySettings({
+    this.visibility = ShareWith.everyone,
+    this.viewers = const {},
+  });
+
+  final ShareWith visibility;
+
+  /// For [ShareWith.selected]: the friends who may see.
+  final Set<String> viewers;
+
+  @override
+  List<Object?> get props => [visibility, viewers];
+}
+
 abstract interface class SocialRepository {
+  Future<PrivacySettings> privacy();
+  Future<void> setPrivacy(PrivacySettings settings);
+
+  /// Uploads your picture (a JPEG); returns its new version.
+  Future<int> setAvatar(List<int> jpeg);
+  Future<void> removeAvatar();
+
+  /// Signed links to the pictures of [profiles] you may see.
+  Future<Map<String, String>> avatarUrls(Iterable<SocialProfile> profiles);
+
   /// Records that the signed-in user is using Tilly now.
   Future<void> touch();
 

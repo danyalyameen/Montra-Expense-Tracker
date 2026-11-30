@@ -23,7 +23,15 @@ final class SocialState extends Equatable {
     this.message,
     this.notice,
     this.invitePending = false,
+    this.privacy = const PrivacySettings(),
+    this.avatars = const {},
   });
+
+  /// Who sees your last online time and picture.
+  final PrivacySettings privacy;
+
+  /// User id → a link to their picture, for those you may see.
+  final Map<String, String> avatars;
 
   /// Good news to show once ("You and Ann are now friends").
   final String? notice;
@@ -86,6 +94,8 @@ final class SocialState extends Equatable {
     String? Function()? message,
     String? Function()? notice,
     bool? invitePending,
+    PrivacySettings? privacy,
+    Map<String, String>? avatars,
   }) => SocialState(
     available: available ?? this.available,
     userId: userId != null ? userId() : this.userId,
@@ -98,6 +108,8 @@ final class SocialState extends Equatable {
     message: message != null ? message() : this.message,
     notice: notice != null ? notice() : this.notice,
     invitePending: invitePending ?? this.invitePending,
+    privacy: privacy ?? this.privacy,
+    avatars: avatars ?? this.avatars,
   );
 
   @override
@@ -113,6 +125,8 @@ final class SocialState extends Equatable {
     message,
     notice,
     invitePending,
+    privacy,
+    avatars,
   ];
 }
 
@@ -205,6 +219,32 @@ class SocialCubit extends Cubit<SocialState> {
     return null;
   }
 
+  Future<void> _loadPictures() async {
+    final repo = _repo;
+    final me = state.me;
+    if (repo == null || me == null) return;
+    try {
+      final privacy = await repo.privacy();
+      final avatars = await repo.avatarUrls([
+        me,
+        for (final f in state.friends) f.profile,
+      ]);
+      if (!isClosed) {
+        emit(state.copyWith(privacy: privacy, avatars: avatars));
+      }
+    } on Object {
+      // Pictures are optional; names still show.
+    }
+  }
+
+  Future<bool> setPrivacy(PrivacySettings settings) =>
+      _run((r) => r.setPrivacy(settings));
+
+  /// [jpeg]: already made square and small (see `avatarJpeg`).
+  Future<bool> setAvatar(List<int> jpeg) => _run((r) => r.setAvatar(jpeg));
+
+  Future<bool> removeAvatar() => _run((r) => r.removeAvatar());
+
   void clearNotice() => emit(state.copyWith(notice: () => null));
 
   /// Loads everything; quietly does nothing when signed out or offline.
@@ -237,6 +277,7 @@ class SocialCubit extends Cubit<SocialState> {
         ),
       );
       await _useInvite();
+      await _loadPictures();
       await _applySettled();
       await _reportProgress();
     } on Object catch (e) {

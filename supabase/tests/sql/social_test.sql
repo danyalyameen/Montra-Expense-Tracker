@@ -140,7 +140,7 @@ set request.jwt.claim.sub = :'bob';
 select public.touch_last_seen();
 set request.jwt.claim.sub = :'ann';
 select pg_temp.ok(
-  (select last_seen_at from public.profiles where id = :'bob') is not null,
+  (select last_seen_at from public.friend_list() where id = :'bob') is not null,
   'friends see last seen');
 reset role;
 
@@ -159,3 +159,47 @@ select pg_temp.fails('select public.accept_invite(''0000000000000000'')', 'unkno
 reset role;
 select pg_temp.ok(
   public.are_friends('d0000000-0000-4000-8000-00000000000d', :'bob'::uuid), 'now friends');
+
+-- Privacy of last online and pictures: both ways, friends only.
+set role authenticated;
+set request.jwt.claim.sub = :'ann';
+select public.touch_last_seen();
+set request.jwt.claim.sub = :'bob';
+select public.touch_last_seen();
+select pg_temp.ok(
+  (select last_seen_at from public.friend_list() where id = :'ann') is not null,
+  'everyone: friends see it');
+select pg_temp.fails('select last_seen_at from public.profiles', 'column is private');
+-- Ann hides from everyone: Bob cannot see hers, and she cannot see Bob's.
+set request.jwt.claim.sub = :'ann';
+select public.set_privacy('nobody', null);
+select pg_temp.ok(
+  (select last_seen_at from public.friend_list() where id = :'bob') is null,
+  'nobody: sees nobody');
+set request.jwt.claim.sub = :'bob';
+select pg_temp.ok(
+  (select last_seen_at from public.friend_list() where id = :'ann') is null,
+  'nobody: hidden');
+-- Ann shows only Cat: Cat sees Ann (Cat shows everyone), Bob does not.
+set request.jwt.claim.sub = :'ann';
+select public.set_privacy('selected', array[:'cat']::uuid[]);
+set request.jwt.claim.sub = :'cat';
+select public.touch_last_seen();
+select pg_temp.ok(
+  (select last_seen_at from public.friend_list() where id = :'ann') is not null,
+  'selected: chosen friend sees it');
+set request.jwt.claim.sub = :'bob';
+select pg_temp.ok(
+  (select last_seen_at from public.friend_list() where id = :'ann') is null,
+  'selected: others do not');
+set request.jwt.claim.sub = :'ann';
+select pg_temp.ok(
+  (select last_seen_at from public.friend_list() where id = :'bob') is null,
+  'selected: Ann sees only those she chose');
+select pg_temp.ok(
+  (select last_seen_at from public.friend_list() where id = :'cat') is not null,
+  'selected: Ann sees Cat');
+select pg_temp.ok((select privacy from public.my_settings()) = 'selected', 'my settings');
+set request.jwt.claim.sub = :'bob';
+select pg_temp.ok(not public.can_see(:'cat'::uuid, :'ann'::uuid), 'cannot probe privacy');
+reset role;
