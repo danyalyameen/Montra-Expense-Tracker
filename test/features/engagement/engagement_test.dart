@@ -36,9 +36,22 @@ void main() {
       expect(ask(transactions: 4), isFalse);
     });
 
-    test('not again for months', () {
+    test('not again for 45 days', () {
       expect(ask(lastAsked: now.subtract(const Duration(days: 30))), isFalse);
-      expect(ask(lastAsked: now.subtract(const Duration(days: 200))), isTrue);
+      expect(ask(lastAsked: now.subtract(const Duration(days: 46))), isTrue);
+    });
+
+    test('never after the user opened the store to rate', () {
+      expect(
+        ReviewPolicy.shouldAsk(
+          now: now,
+          firstOpened: now.subtract(const Duration(days: 50)),
+          lastAsked: null,
+          transactions: 50,
+          rated: true,
+        ),
+        isFalse,
+      );
     });
 
     test('a happy moment asks once', () async {

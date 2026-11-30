@@ -202,6 +202,7 @@ class _FriendsPageState extends State<FriendsPage> {
               GroupedRow(
                 leading: Avatar(name: f.profile.name),
                 title: f.profile.name,
+                subtitle: lastSeenLabel(f.profile.lastSeen, DateTime.now()),
               ),
             for (final f in sent)
               GroupedRow(

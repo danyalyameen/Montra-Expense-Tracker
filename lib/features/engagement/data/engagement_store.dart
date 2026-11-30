@@ -10,6 +10,7 @@ final class EngagementStore {
   static const String _reviewAsked = 'review_asked';
   static const String _tipNext = 'pro_tip_next';
   static const String _tipLast = 'pro_tip_last';
+  static const String _rated = 'review_store_opened';
 
   DateTime? _date(String key) => DateTime.tryParse(_settings.read(key) ?? '');
 
@@ -23,6 +24,11 @@ final class EngagementStore {
   DateTime? get reviewAsked => _date(_reviewAsked);
   Future<void> markReviewAsked(DateTime now) =>
       _settings.write(_reviewAsked, now.toIso8601String());
+
+  /// The user opened the store page from Rate Tilly. Google does not tell
+  /// apps whether a review was written, so this is the closest sign.
+  bool get rated => _settings.read(_rated) == 'true';
+  Future<void> markRated() => _settings.write(_rated, 'true');
 
   DateTime? get tipNextAt => _date(_tipNext);
   String? get tipLast => _settings.read(_tipLast);

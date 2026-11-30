@@ -5,6 +5,7 @@ import 'package:expense_tracker/core/design_system/components/app_button.dart';
 import 'package:expense_tracker/core/design_system/components/glass.dart';
 import 'package:expense_tracker/core/design_system/components/glass_controls.dart';
 import 'package:expense_tracker/core/design_system/icons/app_icons.dart';
+import 'package:expense_tracker/core/design_system/motion/motion.dart';
 import 'package:expense_tracker/core/design_system/theme/app_theme.dart';
 import 'package:expense_tracker/core/design_system/tokens/app_spacing.dart';
 import 'package:expense_tracker/features/engagement/domain/pro_tips.dart';
@@ -25,8 +26,32 @@ class ProTipCard extends StatefulWidget {
   State<ProTipCard> createState() => _ProTipCardState();
 }
 
-class _ProTipCardState extends State<ProTipCard> {
+class _ProTipCardState extends State<ProTipCard>
+    with SingleTickerProviderStateMixin {
   bool _hidden = false;
+
+  /// 1 while shown; runs to 0 as the card fades and folds away, so what is
+  /// below slides up smoothly instead of jumping.
+  late final AnimationController _shown = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    value: 1,
+  );
+
+  Future<void> _hide() async {
+    if (Motion.isReduced(context)) {
+      _shown.value = 0;
+    } else {
+      await _shown.animateTo(0, curve: Curves.easeInOutCubic);
+    }
+    if (mounted) setState(() => _hidden = true);
+  }
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,56 +65,66 @@ class _ProTipCardState extends State<ProTipCard> {
     final colors = context.colors;
     final styles = context.textStyles;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-      child: GlassSurface(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.lg,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return SizeTransition(
+      sizeFactor: _shown,
+      alignment: Alignment.topCenter,
+      child: FadeTransition(
+        opacity: _shown,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+          child: GlassSurface(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(AppIcons.pro, size: 18, color: colors.warning),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    tip.title,
-                    style: styles.headline.copyWith(
-                      fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Icon(AppIcons.pro, size: 18, color: colors.warning),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        tip.title,
+                        style: styles.headline.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
+                    GlassIconButton(
+                      icon: AppIcons.close,
+                      semanticLabel: 'Hide tip',
+                      onPressed: () {
+                        // No confirmation: it simply folds away.
+                        unawaited(engagement.dismissTip(tip));
+                        unawaited(_hide());
+                      },
+                    ),
+                  ],
                 ),
-                GlassIconButton(
-                  icon: AppIcons.close,
-                  semanticLabel: 'Hide tip',
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.md),
+                  child: Text(tip.body, style: styles.subheadline),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                AppButton(
+                  label: 'Get Pro',
+                  icon: AppIcons.pro,
+                  compact: true,
                   onPressed: () {
-                    unawaited(engagement.dismissTip(tip));
+                    unawaited(engagement.openedTip(tip));
                     setState(() => _hidden = true);
+                    unawaited(
+                      context.push('${AppRoutes.pro}?from=tip_${tip.id}'),
+                    );
                   },
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.md),
-              child: Text(tip.body, style: styles.subheadline),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppButton(
-              label: 'Get Pro',
-              icon: AppIcons.pro,
-              compact: true,
-              onPressed: () {
-                unawaited(engagement.openedTip(tip));
-                setState(() => _hidden = true);
-                unawaited(context.push('${AppRoutes.pro}?from=tip_${tip.id}'));
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -5,15 +5,17 @@
 abstract final class ReviewPolicy {
   static const Duration installedFor = Duration(days: 3);
   static const int minTransactions = 5;
-  static const Duration between = Duration(days: 120);
+  static const Duration between = Duration(days: 45);
 
   static bool shouldAsk({
     required DateTime now,
     required DateTime? firstOpened,
     required DateTime? lastAsked,
     required int transactions,
+    bool rated = false,
   }) {
-    if (firstOpened == null) return false;
+    // Someone who already went to the store to rate is never asked again.
+    if (rated || firstOpened == null) return false;
     if (now.difference(firstOpened) < installedFor) return false;
     if (transactions < minTransactions) return false;
     if (lastAsked != null && now.difference(lastAsked) < between) return false;

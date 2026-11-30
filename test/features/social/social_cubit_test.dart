@@ -88,8 +88,17 @@ void main() {
     }
   });
 
-  test('friends by code', () {
+  test('friends by code, with when they were last active', () {
     expect(ann.state.accepted.map((f) => f.profile.name), ['Bob', 'Cat']);
+    final bobSeen = ann.state.accepted.first.profile.lastSeen;
+    expect(lastSeenLabel(bobSeen, DateTime.now()), 'Online now');
+    expect(
+      lastSeenLabel(
+        DateTime.now().subtract(const Duration(hours: 3)),
+        DateTime.now(),
+      ),
+      'Active 3 h ago',
+    );
   });
 
   test(

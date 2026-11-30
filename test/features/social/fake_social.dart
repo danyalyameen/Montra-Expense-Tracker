@@ -28,6 +28,18 @@ final class FakeSocial implements SocialRepository {
   final String Function() uid;
 
   @override
+  Future<void> touch() async {
+    final p = server.profiles[uid()];
+    if (p == null) return;
+    server.profiles[uid()] = SocialProfile(
+      id: p.id,
+      name: p.name,
+      code: p.code,
+      lastSeen: DateTime.now(),
+    );
+  }
+
+  @override
   Future<SocialProfile?> me() async => server.profiles[uid()];
 
   @override

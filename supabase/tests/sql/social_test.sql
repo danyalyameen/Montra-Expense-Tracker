@@ -133,3 +133,13 @@ set role anon;
 select pg_temp.fails('select public.set_profile(''x'')', 'anon cannot act');
 select pg_temp.fails('select count(*) from public.profiles', 'anon cannot read');
 reset role;
+
+-- Last seen: set by the person only, visible to friends.
+set role authenticated;
+set request.jwt.claim.sub = :'bob';
+select public.touch_last_seen();
+set request.jwt.claim.sub = :'ann';
+select pg_temp.ok(
+  (select last_seen_at from public.profiles where id = :'bob') is not null,
+  'friends see last seen');
+reset role;

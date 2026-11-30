@@ -28,6 +28,7 @@ final class Engagement {
       firstOpened: store.firstOpened,
       lastAsked: store.reviewAsked,
       transactions: ledger.transactions.length,
+      rated: store.rated,
     )) {
       return;
     }
@@ -37,6 +38,12 @@ final class Engagement {
     } on Object {
       // No Play Store (emulators, sideloads): nothing to show.
     }
+  }
+
+  /// Opens the store page and stops review prompts for good.
+  Future<void> openStoreToRate() async {
+    await store.markRated();
+    await review.openListing();
   }
 
   ProTip? tipFor(LedgerState ledger, {required bool isPro}) {

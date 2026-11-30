@@ -6,6 +6,7 @@ final class SocialProfile extends Equatable {
     required this.id,
     required this.name,
     required this.code,
+    this.lastSeen,
   });
 
   final String id;
@@ -14,8 +15,11 @@ final class SocialProfile extends Equatable {
   /// The 8-character code friends type to add you.
   final String code;
 
+  /// When they last opened Tilly, for "Active 3 h ago".
+  final DateTime? lastSeen;
+
   @override
-  List<Object?> get props => [id, name, code];
+  List<Object?> get props => [id, name, code, lastSeen];
 }
 
 enum FriendStatus { accepted, sent, received }
@@ -157,7 +161,22 @@ final class SocialException implements Exception {
 }
 
 /// Friends, shared bills and challenges on Tilly's server.
+/// "Online now", "Active 3 h ago", "Active 2 days ago".
+String lastSeenLabel(DateTime? seen, DateTime now) {
+  if (seen == null) return 'Not seen yet';
+  final d = now.difference(seen);
+  if (d.inMinutes < 5) return 'Online now';
+  if (d.inMinutes < 60) return 'Active ${d.inMinutes} min ago';
+  if (d.inHours < 24) return 'Active ${d.inHours} h ago';
+  if (d.inDays == 1) return 'Active yesterday';
+  if (d.inDays < 30) return 'Active ${d.inDays} days ago';
+  return 'Active over a month ago';
+}
+
 abstract interface class SocialRepository {
+  /// Records that the signed-in user is using Tilly now.
+  Future<void> touch();
+
   /// The signed-in user's profile, or null before they choose a name.
   Future<SocialProfile?> me();
   Future<SocialProfile> setName(String name);

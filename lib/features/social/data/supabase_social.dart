@@ -44,6 +44,9 @@ final class SupabaseSocial implements SocialRepository {
     id: r['id'] as String,
     name: r['display_name'] as String,
     code: r['handle'] as String,
+    lastSeen: r['last_seen_at'] == null
+        ? null
+        : DateTime.parse(r['last_seen_at'] as String).toLocal(),
   );
 
   Future<Map<String, SocialProfile>> _profiles(Iterable<String> ids) async {
@@ -55,6 +58,9 @@ final class SupabaseSocial implements SocialRepository {
 
   static MemberStatus _member(String s) =>
       MemberStatus.values.firstWhere((v) => v.name == s);
+
+  @override
+  Future<void> touch() => _guard(() => _client.rpc<void>('touch_last_seen'));
 
   @override
   Future<SocialProfile?> me() => _guard(() async {

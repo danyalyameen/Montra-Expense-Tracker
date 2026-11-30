@@ -143,6 +143,13 @@ class SocialCubit extends Cubit<SocialState> {
     emit(state.copyWith(loading: true));
     try {
       final me = await repo.me();
+      if (me != null) {
+        try {
+          await repo.touch();
+        } on Object {
+          // Last seen is a nicety; the rest still loads.
+        }
+      }
       final results = me == null
           ? (const <Friend>[], const <SharedBill>[], const <SavingsChallenge>[])
           : (await repo.friends(), await repo.bills(), await repo.challenges());

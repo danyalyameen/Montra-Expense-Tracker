@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 /// page. It asks no question and never suggests a rating, as Google Play
 /// requires; the review is the user's own.
 Future<void> showRateSheet(BuildContext context) {
-  final review = context.read<Engagement>().review;
+  final engagement = context.read<Engagement>();
   return showGlassSheet<void>(
     context,
     title: 'Rate ${Brand.appName}',
@@ -56,7 +56,7 @@ Future<void> showRateSheet(BuildContext context) {
             expanded: true,
             onPressed: () {
               Navigator.of(sheetContext).pop();
-              unawaited(review.openListing());
+              unawaited(engagement.openStoreToRate());
             },
           ),
         ],
