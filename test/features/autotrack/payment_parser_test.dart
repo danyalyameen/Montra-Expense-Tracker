@@ -253,4 +253,70 @@ void main() {
       }
     });
   });
+
+  group('Pakistan wallets (Easypaisa, JazzCash)', () {
+    ParsedPayment? pk(String text, {String title = ''}) =>
+        parse(text, title: title, currency: Currency.pkr, app: 'JazzCash');
+
+    test('money sent, without the phone number', () {
+      final p = pk(
+        'You have successfully sent Rs. 1,500.00 to ALI KHAN 03001234567. '
+        'TID: 012345678901. Fee: Rs. 0.00',
+      )!;
+      expect(p.type, TransactionType.expense);
+      expect(p.amount, const Money(150000, Currency.pkr));
+      expect(p.merchant, 'ALI KHAN');
+    });
+
+    test('money received, with the new balance', () {
+      final p = pk(
+        'You have received Rs 750.00 from SARA AHMED 03211234567. '
+        'TID: 012345678901. Your new balance is Rs 4,250.00',
+      )!;
+      expect(p.type, TransactionType.income);
+      expect(p.amount.minorUnits, 75000);
+      expect(p.merchant, 'SARA AHMED');
+      expect(p.balance, const Money(425000, Currency.pkr));
+    });
+
+    test('bills and mobile load', () {
+      final bill = pk(
+        'Your SNGPL bill of Rs. 1,850 has been paid successfully. '
+        'TID 012345678901',
+        title: 'Bill Paid',
+      )!;
+      expect(bill.merchant, 'SNGPL');
+      expect(bill.amount.minorUnits, 185000);
+      final load = pk('Rs. 100.00 mobile load to 03451234567 successful.')!;
+      expect(load.type, TransactionType.expense);
+      expect(load.amount.minorUnits, 10000);
+    });
+
+    test('Rs means the wallet rupee; offers are not payments', () {
+      expect(pk('Rs. 899.00 paid to Daraz via JazzCash.')!.merchant, 'Daraz');
+      expect(
+        pk('Pay bills with JazzCash and win Rs. 5,000! Dial *786#'),
+        isNull,
+      );
+      expect(
+        pk('Get Rs.100 cashback on your first bill payment! Offer valid'),
+        isNull,
+      );
+      expect(
+        parse(
+          'Paid ₨ 250 at Imtiaz',
+          currency: Currency.pkr,
+        )!.amount.minorUnits,
+        25000,
+      );
+    });
+
+    test('masked card and account numbers never stay in a name', () {
+      expect(
+        pk('Rs. 500.00 sent to ALI KHAN 03XX-XXXX567.')!.merchant,
+        'ALI KHAN',
+      );
+      expect(pk('Rs. 500.00 sent to Bilal 0345-1234567.')!.merchant, 'Bilal');
+    });
+  });
 }

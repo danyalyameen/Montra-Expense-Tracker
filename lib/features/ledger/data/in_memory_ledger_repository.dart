@@ -19,10 +19,8 @@ final class InMemoryLedgerRepository implements LedgerRepository {
   LedgerSnapshot get current => _snapshot;
 
   @override
-  Stream<LedgerSnapshot> watch() async* {
-    yield _snapshot;
-    yield* _changes.stream;
-  }
+  Stream<LedgerSnapshot> watch() =>
+      snapshotThenChanges(() => _snapshot, _changes.stream);
 
   void _emit(LedgerSnapshot next) {
     _snapshot = sortSnapshot(next);

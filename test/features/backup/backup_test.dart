@@ -183,7 +183,7 @@ void main() {
   group('in the app', () {
     testWidgets('Back up shares one file with everything', (tester) async {
       final shared = <({String fileName, String content, String mimeType})>[];
-      await tester.pumpApp(
+      final ledger = await tester.pumpApp(
         size: const Size(390, 1600),
         ledger: everything(),
         initialLocation: AppRoutes.profile,
@@ -200,7 +200,16 @@ void main() {
 
       expect(shared.single.mimeType, 'application/json');
       expect(shared.single.fileName, startsWith('tilly-backup-'));
-      expect(BackupCodec.decode(shared.single.content).snapshot, everything());
+      // What the app holds now: a subscription that came due since the
+      // sample was written is recorded on opening, and is in the backup too.
+      expect(
+        BackupCodec.decode(shared.single.content).snapshot,
+        ledger.current,
+      );
+      expect(
+        ledger.current.transactions.map((t) => t.id),
+        containsAll(everything().transactions.map((t) => t.id)),
+      );
     });
 
     testWidgets('Restore asks first, then replaces everything', (tester) async {

@@ -41,6 +41,15 @@ android {
     }
 
     signingConfigs {
+        // Test builds only (GitHub Actions APKs for phones): a fixed,
+        // public key so each new test APK installs over the last one and
+        // keeps its data. Never used for Google Play.
+        create("test") {
+            keyAlias = "tillytest"
+            keyPassword = "tillytest"
+            storeFile = file("tilly-test.keystore")
+            storePassword = "tillytest"
+        }
         if (hasReleaseKeystore) {
             create("release") {
                 keyAlias = keystoreProperties["keyAlias"] as String
@@ -53,12 +62,13 @@ android {
 
     buildTypes {
         release {
-            // Falls back to debug signing so `flutter run --release` works
-            // locally and in CI. Play uploads must use the release keystore.
+            // Falls back to the test key so `flutter run --release` works
+            // locally and test APKs update in place. Play uploads must use
+            // the release keystore (android/key.properties).
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
-                signingConfigs.getByName("debug")
+                signingConfigs.getByName("test")
             }
         }
     }

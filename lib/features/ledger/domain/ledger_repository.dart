@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
 
 /// The single source of truth for everything the user records.
@@ -38,4 +40,29 @@ abstract interface class LedgerRepository {
   Future<void> saveDebt(Debt debt);
   Future<void> deleteDebt(String id);
   Future<void> saveDebtPayment(DebtPayment payment);
+}
+
+/// The current snapshot, then every change after it, with nothing lost in
+/// between: [changes] is listened to before [current] is read.
+Stream<LedgerSnapshot> snapshotThenChanges(
+  LedgerSnapshot Function() current,
+  Stream<LedgerSnapshot> changes,
+) {
+  StreamSubscription<LedgerSnapshot>? sub;
+  // Closed with the listener: cancelling ends it.
+  // ignore: close_sinks
+  late final StreamController<LedgerSnapshot> out;
+  // Synchronous: changes reach the listener as soon as the source sends
+  // them, with no extra delay.
+  out = StreamController<LedgerSnapshot>(
+    sync: true,
+    onListen: () {
+      sub = changes.listen(out.add, onError: out.addError);
+      out.add(current());
+    },
+    onPause: () => sub?.pause(),
+    onResume: () => sub?.resume(),
+    onCancel: () => sub?.cancel(),
+  );
+  return out.stream;
 }

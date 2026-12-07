@@ -62,7 +62,7 @@ final class InstalledApp extends Equatable {
   bool get looksFinancial =>
       knownFinanceApps.contains(packageName) ||
       RegExp(
-        r'bank|pay|wallet|money|cash|card|finance|credit|revolut|monzo|'
+        r'bank|pay|paisa|wallet|money|cash|card|finance|credit|revolut|monzo|'
         r'wise|n26|bunq|chase|barclays|hsbc|lloyds|natwest|santander|ing\b',
         caseSensitive: false,
       ).hasMatch('$name $packageName');
@@ -71,7 +71,7 @@ final class InstalledApp extends Equatable {
   List<Object?> get props => [packageName, name];
 }
 
-/// Popular US, UK and EU banking and payment apps.
+/// Popular US, UK, EU and Pakistani banking and payment apps.
 const Set<String> knownFinanceApps = {
   'co.uk.getmondo', // Monzo
   'com.revolut.revolut',
@@ -92,6 +92,9 @@ const Set<String> knownFinanceApps = {
   'com.rbs.mobile.android.natwest',
   'uk.co.santander.santanderUK',
   'com.google.android.apps.walletnfcrel', // Google Wallet
+  // Pakistan
+  'pk.com.telenor.phoenix', // Easypaisa
+  'com.techlogix.mobilinkcustomer', // JazzCash
 };
 
 /// How an auto-recorded payment got its category.

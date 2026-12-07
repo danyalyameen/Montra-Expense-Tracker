@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -8,7 +9,9 @@ import 'package:expense_tracker/features/ledger/data/default_categories.dart';
 import 'package:expense_tracker/features/ledger/data/drift/drift_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/data/drift/drift_settings_store.dart';
 import 'package:expense_tracker/features/ledger/data/drift/ledger_database.dart';
+import 'package:expense_tracker/features/ledger/data/in_memory_ledger_repository.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger_models.dart';
+import 'package:expense_tracker/features/ledger/domain/ledger_repository.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/currency_cubit.dart';
 import 'package:expense_tracker/features/settings/presentation/cubit/theme_mode_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +41,27 @@ void main() {
     repo = DriftLedgerRepository(db);
     await repo.load();
   });
+
+  // A change right after someone starts watching (the app opening and
+  // recording a subscription at once) must not be lost.
+  for (final (name, make) in <(String, Future<LedgerRepository> Function())>[
+    ('drift', () async => repo),
+    ('in memory', () async => InMemoryLedgerRepository()),
+  ]) {
+    test('$name: watch misses no change made as it starts', () async {
+      final r = await make();
+      final seen = <LedgerSnapshot>[];
+      // The change lands right after the first snapshot arrives.
+      final sub = r.watch().listen((snapshot) {
+        seen.add(snapshot);
+        if (seen.length == 1) unawaited(r.saveTransaction(expense('a', 100)));
+      });
+      await pumpEventQueue();
+      expect(r.current.transactions.map((t) => t.id), contains('a'));
+      expect(seen.last, r.current);
+      await sub.cancel();
+    });
+  }
 
   tearDown(() => db.close());
 

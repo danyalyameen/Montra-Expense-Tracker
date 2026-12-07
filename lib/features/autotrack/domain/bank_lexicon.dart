@@ -167,7 +167,8 @@ abstract final class BankLexicon {
     'spent', 'spend', 'paid', 'payment', 'purchase', 'purchased',
     'debited', 'debit', 'withdrawn', 'withdrawal', 'withdrew', 'charged',
     'charge', 'sent', 'transfer to', 'money out', 'direct debit',
-    'standing order', 'card', 'transaction', 'at',
+    'standing order', 'card', 'transaction', 'at', 'mobile load', 'load',
+    'easyload', 'recharge', 'bill',
     // German
     'zahlung', 'bezahlt', 'abbuchung', 'abgebucht', 'lastschrift',
     'kartenzahlung', 'kartenumsatz', 'umsatz', 'überweisung', 'belastung',

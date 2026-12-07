@@ -25,10 +25,8 @@ final class DriftLedgerRepository implements LedgerRepository {
   LedgerSnapshot get current => _current;
 
   @override
-  Stream<LedgerSnapshot> watch() async* {
-    yield _current;
-    yield* _changes.stream;
-  }
+  Stream<LedgerSnapshot> watch() =>
+      snapshotThenChanges(() => _current, _changes.stream);
 
   Future<void> load() async => _current = await _read();
 

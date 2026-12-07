@@ -190,7 +190,28 @@ abstract final class PaymentParser {
       final m = _payerFirst.firstMatch(body.trim());
       if (m != null) return _clean(m.group(1)!);
     }
+    if (type == TransactionType.expense) {
+      // "Your SNGPL bill of Rs. 1,850 has been paid".
+      final m = _billOf.firstMatch(body);
+      if (m != null) return _clean(m.group(1)!);
+    }
     return null;
+  }
+
+  static final RegExp _billOf = RegExp(
+    r'\byour\s+([\p{L}][\p{L}\p{N}&.\- ]{1,24}?)\s+bill\b',
+    unicode: true,
+    caseSensitive: false,
+  );
+
+  /// Phone, account and card numbers ("03451234567", "****1234",
+  /// "03XX-XXXX567") are not part of a name, and must not leave the phone
+  /// with it (merchant names go to Smart categories).
+  static bool _isNumberLike(String token) {
+    final digits = RegExp(r'\d').allMatches(token).length;
+    final masked = RegExp(r'[*•]|[xX]{2,}').hasMatch(token);
+    // Store numbers ("TESCO 2041") are short and stay.
+    return digits >= 6 || (masked && token.length >= 4);
   }
 
   static final RegExp _genericTitle = RegExp(
@@ -214,7 +235,12 @@ abstract final class PaymentParser {
         .replaceAll(RegExp(r'[^\p{L}\p{N}&\x27’.\- ]', unicode: true), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    s = s.replaceAll(RegExp(r'[.\-]+$'), '').trim();
+    s = s
+        .split(' ')
+        .where((t) => !_isNumberLike(t))
+        .join(' ')
+        .replaceAll(RegExp(r'[.\-]+$'), '')
+        .trim();
     if (s.length < 2) return null;
     const generic = {'your account', 'your card', 'you', 'account', 'card'};
     if (generic.contains(s.toLowerCase())) return null;
@@ -236,8 +262,12 @@ abstract final class PaymentParser {
   };
   static const Set<String> _kronaCurrencies = {'SEK', 'NOK', 'DKK', 'ISK'};
 
+  /// "Rs" is the rupee in Pakistan, India, Sri Lanka and Nepal.
+  static const Set<String> _rupeeCurrencies = {'PKR', 'INR', 'LKR', 'NPR'};
+
   static final RegExp _amountPattern = RegExp(
-    r'(?<pre>[£€$]|\b[A-Z]{3}\b|\bkr\.?|zł|Kč|\blei\b|\bLei\b|\bFt\b)?\s?'
+    r'(?<pre>[£€$₨₹]|\b[A-Z]{3}\b|\bkr\.?|\b[Rr][Ss]\.?|\bRe\.?|zł|Kč|'
+    r'\blei\b|\bLei\b|\bFt\b)?\s?'
     r'(?<num>\d{1,3}(?:[,.\s’\x27]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)'
     r'(?!\d)\s?(?<post>[£€$]|\b[A-Z]{3}\b|kr\b\.?|zł|Kč|lei\b|Lei\b|Ft\b)?',
   );
@@ -270,6 +300,10 @@ abstract final class PaymentParser {
     if (m == r'$') {
       return _dollarCurrencies.contains(wallet.code) ? wallet : Currency.usd;
     }
+    if (m.toLowerCase() == 'rs' || m == 'Re' || m == '₨') {
+      return _rupeeCurrencies.contains(wallet.code) ? wallet : Currency.pkr;
+    }
+    if (m == '₹') return Currency.tryParse('INR');
     if (m.toLowerCase() == 'kr') {
       return _kronaCurrencies.contains(wallet.code) ? wallet : _notCurrency;
     }
